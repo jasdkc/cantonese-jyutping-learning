@@ -93,7 +93,14 @@ export function ItemCard({ item, big = false }: { item: Item; big?: boolean }) {
         <Jp jp={item.jp} className={big ? "text-xl font-bold" : "text-lg font-bold"} />
         {playing ? <EqBars /> : <span className="text-sm text-[var(--dim)]">🔊</span>}
       </div>
-      <div className="mt-0.5 text-sm text-[var(--dim)]">{item.gloss}</div>
+      <div className="mt-0.5 text-sm text-[var(--dim)]">
+        {item.gloss}
+        {item.altVoice && (
+          <span className="ml-1.5 rounded bg-[var(--surface2)] px-1.5 py-0.5 text-xs">
+            合成音源不同
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -399,6 +406,7 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
                       </span>
                       <span className="block text-xs leading-snug text-[var(--dim)]">
                         {item.gloss}
+                        {item.altVoice && "（合成音源不同）"}
                       </span>
                     </>
                   )}
@@ -409,7 +417,10 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
         </div>
       ))}
       <p className="text-xs leading-relaxed text-[var(--dim)]">
-        本表共 53 个韵母（含 m、ng 两个鼻音自成音节），是日常拼读会遇到的全部韵母，每个都有例字可点听。
+        官方口径共 58 个韵母（1993 年 56 个，2018 年新增 a 与 oet）；其中 en
+        只有韵母格、没有例字音节，m、ng 为鼻音自成音节、官方单列。本表列有例字的
+        57 个韵母加 m、ng 共 59 格，逐格可点听；en、um、up 没有对应音节，不列卡。
+        标「合成音源不同」的六格（eu、em、ep、et、oet、a）音频由合成器按粤拼生成。
       </p>
     </div>
   );

@@ -525,7 +525,7 @@ function ReferenceView() {
             {section === "tones" && <ToneChart />}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
-            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；所有读音为预生成的香港粤语音频。
+            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；读音为预生成的香港粤语音频，标「合成音源不同」的六个口语/边缘韵母由合成器按粤拼生成。
           </p>
           <div className="mt-8 border-t border-[var(--border)] pt-4">
             <div className="mb-4">

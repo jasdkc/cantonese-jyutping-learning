@@ -3,6 +3,9 @@
 
 录音是预生成数据，不走设备端 speechSynthesis（无粤语语音包时会回退普通话）。
 合成引擎：Microsoft Edge TTS，香港粤语具名语音 zh-HK-HiuGaaiNeural，语速 -10%。
+例外：6 条口语/边缘韵母（deu6、lem2、gep6、pet6、oet6、a6）香港语音读不出其
+口语读法，改用 espeak-ng 的 yue-Latn-jyutping 语音按粤拼直接合成（清单里这 6 条
+的值就是粤拼输入），需本机装有 espeak-ng 与 ffmpeg；卡片上标注「合成音源不同」。
 
 用法：
     pip install edge-tts          # 一次性安装合成工具（需联网）
@@ -35,6 +38,8 @@ RATE = "-10%"
 # 懶音的本质就是 ng- 声母脱落，所以 o5 由 ngo5 同一条录音剪掉 ng 鼻音段
 # （裁剪后 ngo5 的前 0.145s）得到，元音与 5 调音高保持不变。
 DERIVED = {"o5": ("ngo5", 0.145)}
+# 口语/边缘韵母：espeak-ng 按粤拼合成（Edge 香港语音读不出，见上）
+ESPEAK_IDS = {"deu6", "lem2", "gep6", "pet6", "oet6", "a6"}
 
 
 def load_manifest() -> dict:
@@ -53,6 +58,30 @@ def synthesize(text: str, out: Path) -> None:
             f"合成失败（{text}）：{result.stderr.strip()[-500:]}\n"
             "请确认已 pip install edge-tts 且网络可达微软语音服务。"
         )
+
+
+def synthesize_espeak(jyutping: str, out: Path) -> None:
+    """espeak-ng yue-Latn-jyutping 按粤拼合成，响度对齐其余录音后转 mp3。"""
+    if not shutil.which("espeak-ng") or not shutil.which("ffmpeg"):
+        raise SystemExit("合成边缘韵母需要 espeak-ng 与 ffmpeg")
+    wav = out.with_suffix(".espeak.wav")
+    result = subprocess.run(
+        ["espeak-ng", "-v", "yue-Latn-jyutping", "-s", "115",
+         "-w", str(wav), jyutping],
+        capture_output=True, text=True)
+    if result.returncode != 0 or not wav.exists():
+        raise RuntimeError(f"espeak-ng 合成失败（{jyutping}）：{result.stderr.strip()[-300:]}")
+    result = subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(wav),
+         "-af", "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,"
+                "areverse,"
+                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,"
+                "areverse,loudnorm=I=-21:TP=-2",
+         "-ar", "24000", "-codec:a", "libmp3lame", "-b:a", "64k", str(out)],
+        capture_output=True, text=True)
+    wav.unlink(missing_ok=True)
+    if result.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+        raise RuntimeError(f"espeak 音频转换失败（{jyutping}）：{result.stderr.strip()[-300:]}")
 
 
 def trim_silence(path: Path) -> None:
@@ -166,6 +195,8 @@ def main() -> None:
                     capture_output=True, text=True)
                 if result.returncode != 0 or not out.exists():
                     raise RuntimeError(f"派生 {item_id} 失败：{result.stderr[-300:]}")
+            elif item_id in ESPEAK_IDS:
+                synthesize_espeak(manifest[item_id], out)
             else:
                 synthesize(manifest[item_id], out)
                 if not args.no_trim:

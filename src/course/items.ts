@@ -17,6 +17,8 @@ export interface Item {
   speak?: string;
   /** 歌词句出处 */
   song?: string;
+  /** 音频由 espeak-ng 按粤拼合成（口语/边缘韵母，香港语音读不出），卡片上注明音源不同 */
+  altVoice?: boolean;
 }
 
 const S = (jp: string, hanzi: string, gloss: string): Item => ({
@@ -25,6 +27,12 @@ const S = (jp: string, hanzi: string, gloss: string): Item => ({
   jp,
   gloss,
   kind: "syllable",
+});
+
+/** 口语/边缘韵母例字：音频由 espeak-ng 按粤拼合成，音源与其它卡不同 */
+const SE = (jp: string, hanzi: string, gloss: string): Item => ({
+  ...S(jp, hanzi, gloss),
+  altVoice: true,
 });
 
 const W = (hanzi: string, jp: string, gloss: string): Item => ({
@@ -222,6 +230,15 @@ export const ITEMS: Item[] = [
   S("gwai3", "貴", "贵"),
   S("ping4", "平", "平安的平"),
 
+  // —— 口语/边缘韵母（官方韵母表内，香港语音读不出其口语读法，
+  //    音频由 espeak-ng 按粤拼合成，卡片标注音源不同）——
+  SE("deu6", "掉", "掉落（口语读法）"),
+  SE("lem2", "舔", "舔（口语读法）"),
+  SE("gep6", "夾", "夹住（口语读法）"),
+  SE("pet6", "坺", "一坨（量词：一坺泥）"),
+  SE("oet6", "（打嗝声）", "拟声词：打嗝的声音，无固定汉字"),
+  SE("a6", "十", "弱读：四十四里「十」的读法"),
+
   // —— 日常词 ——
   W("你好", "nei5 hou2", "你好"),
   W("多謝", "do1 ze6", "谢谢（收到东西/帮忙时）"),
@@ -334,6 +351,10 @@ export const INITIAL_ROWS: InitialRow[] = [
 ];
 
 // —— 韵母表（按韵腹分组，香港语言学学会方案）——
+// 官方口径：1993 年原方案 56 个韵母，2018 年新增 a 与 oet，共 58 个；
+// 其中 en 只有韵母格、没有例字音节，m/ng 为鼻音自成音节、官方单列。
+// 本表列有例字的 57 个韵母 + m/ng，共 59 格，逐格例字可点听。
+// en、um、up 没有对应音节例字，不列卡。
 
 export interface FinalRow {
   final: string;
@@ -366,8 +387,9 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "a", label: "a 组（短 a）",
-    tip: "a 是短促的央元音，近英语 about 的 a（英语对照）。日常字里的短 a 都带韵尾，下面八个韵母逐个点听。",
+    tip: "a 是短促的央元音，近英语 about 的 a（英语对照）。日常字里的短 a 多带韵尾；单独的 a 是 2018 年新增韵母，只出现在弱读音节，如四十四中间的「十」。下面九个逐个点听。",
     finals: [
+      { final: "a", exampleId: "a6" },
       { final: "ai", exampleId: "gai1" },
       { final: "au", exampleId: "zau1" },
       { final: "am", exampleId: "sam1" },
@@ -415,20 +437,25 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "e", label: "e 组",
-    tip: "e 近英语 bed 的 e，嘴张得比普通话「欸」大。ei 里的 e 则收窄些。",
+    tip: "e 近英语 bed 的 e，嘴张得比普通话「欸」大。ei 里的 e 则收窄些。eu、em、ep、et 是口语韵母（掉、舔、夾、坺），读书音里是另一个读法；这四格音频由合成器按粤拼生成，音源不同。官方表里 en 只有格、没有例字音节，本表不列。",
     finals: [
       { final: "e", exampleId: "se1" },
       { final: "ei", exampleId: "sei3" },
+      { final: "eu", exampleId: "deu6" },
+      { final: "em", exampleId: "lem2" },
       { final: "eng", exampleId: "zeng6" },
+      { final: "ep", exampleId: "gep6" },
+      { final: "et", exampleId: "pet6" },
       { final: "ek", exampleId: "sek6" },
     ],
   },
   {
     nucleus: "oe", label: "oe 组",
-    tip: "oe 是圆唇的 e：先摆 e 的舌位，再把嘴唇收圆。普通话和英语都没有，要单独练。",
+    tip: "oe 是圆唇的 e：先摆 e 的舌位，再把嘴唇收圆。普通话和英语都没有，要单独练。oet 是 2018 年新增韵母，只见于打嗝等拟声词，音频由合成器按粤拼生成，音源不同。",
     finals: [
       { final: "oe", exampleId: "goe3" },
       { final: "oeng", exampleId: "goeng1" },
+      { final: "oet", exampleId: "oet6" },
       { final: "oek", exampleId: "goek3" },
     ],
   },
