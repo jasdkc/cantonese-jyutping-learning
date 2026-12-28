@@ -1,0 +1,483 @@
+// 课程数据注册表：所有可点读单元（例字 / 词 / 歌词句）都在这里登记一次，
+// 课程、速查表、练习都引用 id。加词 = 在这里加一行 + 跑音频生成脚本。
+// 粤拼为香港语言学学会方案（Jyutping）；例字避开多音字，确保预生成
+// 香港粤语音频与标注一致。讲解与释义用简体中文，例字用繁体。
+
+export type ItemKind = "syllable" | "word" | "line";
+
+export interface Item {
+  id: string;
+  hanzi: string;
+  /** 粤拼，音节间空格分隔，如 "gwong2 zau1" */
+  jp: string;
+  /** 普通话释义 */
+  gloss: string;
+  kind: ItemKind;
+  /** 朗读文本，默认与 hanzi 相同 */
+  speak?: string;
+  /** 歌词句出处 */
+  song?: string;
+}
+
+const S = (jp: string, hanzi: string, gloss: string): Item => ({
+  id: jp,
+  hanzi,
+  jp,
+  gloss,
+  kind: "syllable",
+});
+
+const W = (hanzi: string, jp: string, gloss: string): Item => ({
+  id: `w-${jp.replaceAll(" ", "-")}`,
+  hanzi,
+  jp,
+  gloss,
+  kind: "word",
+});
+
+const L = (n: number, hanzi: string, jp: string, song: string): Item => ({
+  id: `line-${n}`,
+  hanzi,
+  jp,
+  gloss: song,
+  kind: "line",
+  song,
+});
+
+export const ITEMS: Item[] = [
+  // —— 声调最小对立组 si / fu / 入声 sik ——
+  S("si1", "詩", "诗"),
+  S("si2", "史", "历史的史"),
+  S("si3", "試", "尝试的试"),
+  S("si4", "時", "时间"),
+  S("si5", "市", "城市"),
+  S("si6", "是", "是"),
+  S("sik1", "色", "颜色"),
+  S("sik3", "錫", "锡（金属）"),
+  S("sik6", "食", "吃"),
+  S("fu1", "夫", "丈夫"),
+  S("fu2", "虎", "老虎"),
+  S("fu3", "副", "副手"),
+  S("fu4", "扶", "扶着"),
+  S("fu5", "婦", "妇女"),
+  S("fu6", "父", "父亲"),
+
+  // —— 声母例字 ——
+  S("baa1", "巴", "巴士的巴"),
+  S("paa3", "怕", "害怕"),
+  S("maa1", "媽", "妈妈"),
+  S("faa1", "花", "花"),
+  S("daa2", "打", "打"),
+  S("taa1", "他", "他"),
+  S("naa5", "那", "那"),
+  S("laa1", "啦", "啦（语气词）"),
+  S("gaa1", "家", "家"),
+  S("kaa1", "卡", "卡片"),
+  S("ngaa4", "牙", "牙齿"),
+  S("haa1", "蝦", "虾"),
+  S("gwaa1", "瓜", "瓜"),
+  S("kwaa1", "誇", "夸奖"),
+  S("waa1", "蛙", "青蛙"),
+  S("zaa1", "渣", "渣"),
+  S("caa1", "叉", "叉子"),
+  S("saa1", "沙", "沙子"),
+  S("jaa5", "也", "也"),
+  S("oi3", "愛", "爱（零声母）"),
+  S("ngo5", "我", "我"),
+  S("ng5", "五", "五（鼻音自成音节）"),
+  S("m4", "唔", "不（鼻音自成音节）"),
+  S("nei5", "你", "你"),
+
+  // —— 送气 / 不送气对立 ——
+  S("bou2", "寶", "宝贝"),
+  S("pou2", "普", "普通"),
+  S("dai2", "底", "底下"),
+  S("tai2", "睇", "看（粤语词）"),
+
+  // —— 韵母例字：i 组 ——
+  S("siu1", "消", "消失"),
+  S("sim2", "閃", "闪"),
+  S("sin1", "先", "先"),
+  S("sing1", "星", "星星"),
+  S("sip3", "攝", "摄影"),
+  S("sit3", "泄", "泄漏"),
+
+  // —— yu 组 ——
+  S("syu1", "書", "书"),
+  S("syun1", "孫", "孙子"),
+  S("syut3", "雪", "雪"),
+
+  // —— u 组 ——
+  S("fui1", "灰", "灰色"),
+  S("fun1", "歡", "欢喜"),
+  S("fung1", "風", "风"),
+  S("fut3", "闊", "宽阔"),
+  S("fuk1", "福", "福气"),
+
+  // —— e 组 ——
+  S("se1", "些", "一些"),
+  S("sei3", "四", "四"),
+  S("zeng6", "鄭", "郑（姓氏）"),
+  S("sek6", "石", "石头"),
+
+  // —— eo 组 ——
+  S("seoi2", "水", "水"),
+  S("seon3", "信", "信件／相信"),
+  S("ceot1", "出", "出去"),
+
+  // —— oe 组 ——
+  S("goe3", "鋸", "锯子"),
+  S("goeng1", "疆", "边疆"),
+  S("goek3", "腳", "脚"),
+  S("hoeng1", "香", "香"),
+
+  // —— o 组 ——
+  S("ho2", "可", "可以"),
+  S("hoi1", "開", "开"),
+  S("hou2", "好", "好"),
+  S("hon3", "看", "看"),
+  S("hong1", "康", "健康"),
+  S("hot3", "喝", "喝（口渴）"),
+  S("hok6", "學", "学习"),
+
+  // —— a 组（短 a）——
+  S("gai1", "雞", "鸡"),
+  S("zau1", "周", "周"),
+  S("sam1", "心", "心"),
+  S("san1", "新", "新"),
+  S("zang1", "增", "增加"),
+  S("zap1", "汁", "果汁"),
+  S("zat6", "侄", "侄子"),
+  S("zak1", "則", "则"),
+
+  // —— aa 组（长 aa）——
+  S("gaai1", "街", "街道"),
+  S("zaau1", "嘲", "嘲笑"),
+  S("saam1", "三", "三"),
+  S("saan1", "山", "山"),
+  S("saang1", "生", "生"),
+  S("zaap6", "集", "集合"),
+  S("baat3", "八", "八"),
+  S("haak3", "客", "客人"),
+
+  // —— 韵尾对比 / 入声 ——
+  S("gam1", "金", "金子"),
+  S("gan1", "跟", "跟随"),
+  S("sap6", "十", "十"),
+  S("luk6", "六", "六"),
+  S("lung4", "龍", "龙"),
+  S("baan1", "班", "班级"),
+  S("hak1", "黑", "黑色"),
+  S("bak1", "北", "北"),
+  S("baak3", "百", "一百"),
+
+  // —— 第 1 课 / 日常词音节 ——
+  S("gwong2", "廣", "广"),
+  S("dung1", "東", "东"),
+  S("caa4", "茶", "茶"),
+  S("ze6", "謝", "谢谢的谢"),
+  S("maa5", "馬", "马"),
+  S("gong2", "港", "港口"),
+  S("do1", "多", "多"),
+  S("goi1", "該", "应该（唔該的該）"),
+  S("faan6", "飯", "饭"),
+  S("jam2", "飲", "喝"),
+  S("dim2", "點", "点／怎么（點解）"),
+  S("gaai2", "解", "解（點解＝为什么）"),
+  S("bin1", "邊", "边（邊度＝哪里）"),
+  S("dou6", "度", "度（邊度＝哪里）"),
+  S("gei2", "幾", "几"),
+  S("cin2", "錢", "钱"),
+  S("zou2", "早", "早"),
+  S("san4", "晨", "早晨"),
+  S("baai3", "拜", "拜拜"),
+  S("saai3", "晒", "全部（唔該晒＝太谢谢了）"),
+  S("mou5", "冇", "没有（粤语词）"),
+  S("man6", "問", "问"),
+  S("tai4", "題", "问题"),
+  S("zi1", "知", "知道"),
+  S("leng3", "靚", "漂亮（粤语词）"),
+  S("neoi5", "女", "女"),
+  S("caan1", "餐", "餐"),
+  S("teng1", "廳", "厅"),
+  S("dei6", "地", "地"),
+  S("tit3", "鐵", "铁"),
+
+  // —— 数字与常用字（练习池扩充）——
+  S("jat1", "一", "一"),
+  S("ji6", "二", "二"),
+  S("cat1", "七", "七"),
+  S("gau2", "九", "九"),
+  S("jan4", "人", "人"),
+  S("daai6", "大", "大"),
+  S("sai3", "細", "小（粤语常用）"),
+  S("hai6", "係", "是（粤语词）"),
+  S("ge3", "嘅", "的（粤语词）"),
+  S("tin1", "天", "天"),
+  S("jit6", "熱", "热"),
+  S("laang5", "冷", "冷"),
+  S("gwai3", "貴", "贵"),
+  S("ping4", "平", "平安的平"),
+
+  // —— 日常词 ——
+  W("你好", "nei5 hou2", "你好"),
+  W("多謝", "do1 ze6", "谢谢（收到东西/帮忙时）"),
+  W("唔該", "m4 goi1", "麻烦你／谢谢（请人帮忙时）"),
+  W("食飯", "sik6 faan6", "吃饭"),
+  W("飲茶", "jam2 caa4", "喝茶／吃早茶"),
+  W("廣州", "gwong2 zau1", "广州"),
+  W("香港", "hoeng1 gong2", "香港"),
+  W("點解", "dim2 gaai2", "为什么"),
+  W("邊度", "bin1 dou6", "哪里"),
+  W("幾多錢", "gei2 do1 cin2", "多少钱"),
+  W("早晨", "zou2 san4", "早上好"),
+  W("拜拜", "baai3 baai3", "再见"),
+  W("唔該晒", "m4 goi1 saai3", "太谢谢了"),
+  W("冇問題", "mou5 man6 tai4", "没问题"),
+  W("唔知", "m4 zi1", "不知道"),
+  W("好食", "hou2 sik6", "好吃"),
+  W("女人", "neoi5 jan4", "女人"),
+  W("茶餐廳", "caa4 caan1 teng1", "茶餐厅"),
+  W("地鐵", "dei6 tit3", "地铁"),
+  W("廣東", "gwong2 dung1", "广东"),
+
+  // —— 歌词句（取自已学歌曲，粤拼沿用学唱页标注）——
+  L(1, "點點紛飛", "dim2 dim2 fan1 fei1", "《敢愛敢做》"),
+  L(2, "笑我不羈", "siu3 ngo5 bat1 gei1", "《敢愛敢做》"),
+  L(3, "隔片沙玻璃", "gaak3 pin3 saa1 bo1 lei1", "《敢愛敢做》"),
+  L(4, "青春不變名字叫做皇后", "cing1 ceon1 bat1 bin3 ming4 zi6 giu3 zou6 wong4 hau6", "《皇后大道東》"),
+  L(5, "皇后大道西又皇后大道東", "wong4 hau6 daai6 dou6 sai1 jau6 wong4 hau6 daai6 dou6 dung1", "《皇后大道東》"),
+  L(6, "首都萬里河山千代人物", "sau2 dou1 maan6 lei5 ho4 saan1 cin1 doi6 jan4 mat6", "《首都》"),
+  L(7, "首都萬世乾坤青雲路", "sau2 dou1 maan6 sai3 kin4 kwan1 cing1 wan4 lou6", "《首都》"),
+];
+
+// 同音同拼只登记一次（如 周/州 都是 zau1）；词的逐音节拆解用词本身的
+// 汉字配音节音频，不依赖音节条目的例字。
+const seen = new Set<string>();
+export const ALL_ITEMS: Item[] = ITEMS.filter((it) => {
+  if (seen.has(it.id)) return false;
+  seen.add(it.id);
+  return true;
+});
+
+export const ITEM_BY_ID: Record<string, Item> = Object.fromEntries(
+  ALL_ITEMS.map((it) => [it.id, it]),
+);
+
+export const SYLLABLES = ALL_ITEMS.filter((i) => i.kind === "syllable");
+export const WORDS = ALL_ITEMS.filter((i) => i.kind === "word");
+export const LINES = ALL_ITEMS.filter((i) => i.kind === "line");
+
+// —— 粤拼拆解 ——
+
+export const INITIALS = [
+  "gw", "kw", "ng",
+  "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "w", "z", "c", "s", "j",
+] as const;
+
+export interface ParsedSyllable {
+  initial: string; // "" = 零声母
+  final: string;
+  tone: number;
+  raw: string;
+}
+
+export function parseSyllable(raw: string): ParsedSyllable {
+  const tone = Number(raw.slice(-1));
+  const body = raw.slice(0, -1);
+  // 鼻音自成音节：m4 唔 / ng5 五
+  if (body === "m" || body === "ng") {
+    return { initial: "", final: body, tone, raw };
+  }
+  for (const ini of INITIALS) {
+    if (body.startsWith(ini) && body.length > ini.length) {
+      return { initial: ini, final: body.slice(ini.length), tone, raw };
+    }
+  }
+  return { initial: "", final: body, tone, raw };
+}
+
+// —— 声母表（19 + 零声母）——
+
+export interface InitialRow {
+  initial: string; // "" = 零声母
+  label: string;
+  exampleId: string;
+  tip: string;
+  group: string;
+}
+
+export const INITIAL_ROWS: InitialRow[] = [
+  { initial: "b", label: "b", exampleId: "baa1", group: "唇音", tip: "不送气，近普通话拼音 b。不是英语浊音 b，声带不振动。" },
+  { initial: "p", label: "p", exampleId: "paa3", group: "唇音", tip: "送气，近普通话拼音 p。b/p 之别只在送气。" },
+  { initial: "m", label: "m", exampleId: "maa1", group: "唇音", tip: "同普通话 m。" },
+  { initial: "f", label: "f", exampleId: "faa1", group: "唇音", tip: "同普通话 f。" },
+  { initial: "d", label: "d", exampleId: "daa2", group: "舌尖音", tip: "不送气，近普通话拼音 d。" },
+  { initial: "t", label: "t", exampleId: "taa1", group: "舌尖音", tip: "送气，近普通话拼音 t。" },
+  { initial: "n", label: "n", exampleId: "naa5", group: "舌尖音", tip: "同普通话 n。香港懶音常把 n 读成 l，教学以 n 为准。" },
+  { initial: "l", label: "l", exampleId: "laa1", group: "舌尖音", tip: "同普通话 l。" },
+  { initial: "g", label: "g", exampleId: "gaa1", group: "舌根音", tip: "不送气，近普通话拼音 g。" },
+  { initial: "k", label: "k", exampleId: "kaa1", group: "舌根音", tip: "送气，近普通话拼音 k。" },
+  { initial: "ng", label: "ng", exampleId: "ngaa4", group: "舌根音", tip: "普通话没有的声母：先发「嗯」的尾音，再接元音。如 ngo5 我。懶音常脱落读成 o5，听得懂即可。" },
+  { initial: "h", label: "h", exampleId: "haa1", group: "舌根音", tip: "比普通话 h 更靠后、更轻，近英语 h。" },
+  { initial: "gw", label: "gw", exampleId: "gwaa1", group: "圆唇舌根音", tip: "g 的同时圆唇，近普通话「瓜」gua 的开头，但 w 更明显。" },
+  { initial: "kw", label: "kw", exampleId: "kwaa1", group: "圆唇舌根音", tip: "k 的同时圆唇，送气版 gw。" },
+  { initial: "w", label: "w", exampleId: "waa1", group: "圆唇舌根音", tip: "同英语 w。" },
+  { initial: "z", label: "z", exampleId: "zaa1", group: "舌叶音", tip: "不送气，近普通话拼音 z。粤语没有 zh/ch/sh，不要卷舌。" },
+  { initial: "c", label: "c", exampleId: "caa1", group: "舌叶音", tip: "送气，近普通话拼音 c。不是英语 k 音。" },
+  { initial: "s", label: "s", exampleId: "saa1", group: "舌叶音", tip: "近普通话 s，不要卷舌成 sh。" },
+  { initial: "j", label: "j", exampleId: "jaa5", group: "舌叶音", tip: "是英语 yes 的 y 音！不是普通话拼音 j。" },
+  { initial: "", label: "零声母", exampleId: "oi3", group: "零声母", tip: "直接以元音开头，粤拼不写任何字母。如 oi3 愛、on1 安。" },
+];
+
+// —— 韵母表（按韵腹分组，香港语言学学会方案）——
+
+export interface FinalRow {
+  final: string;
+  exampleId?: string;
+  note?: string;
+}
+
+export interface FinalGroup {
+  nucleus: string;
+  label: string;
+  tip: string;
+  finals: FinalRow[];
+}
+
+export const FINAL_GROUPS: FinalGroup[] = [
+  {
+    nucleus: "aa", label: "aa 组（长 a）",
+    tip: "aa 是长音，嘴巴张大、拖长。跟短 a 是两个不同的韵母，写错就变字。",
+    finals: [
+      { final: "aa", exampleId: "saa1" },
+      { final: "aai", exampleId: "gaai1" },
+      { final: "aau", exampleId: "zaau1" },
+      { final: "aam", exampleId: "saam1" },
+      { final: "aan", exampleId: "saan1" },
+      { final: "aang", exampleId: "saang1" },
+      { final: "aap", exampleId: "zaap6" },
+      { final: "aat", exampleId: "baat3" },
+      { final: "aak", exampleId: "haak3" },
+    ],
+  },
+  {
+    nucleus: "a", label: "a 组（短 a）",
+    tip: "a 是短促的央元音，近英语 about 的 a。a 从不单独出现，总是带韵尾。",
+    finals: [
+      { final: "ai", exampleId: "gai1" },
+      { final: "au", exampleId: "zau1" },
+      { final: "am", exampleId: "sam1" },
+      { final: "an", exampleId: "san1" },
+      { final: "ang", exampleId: "zang1" },
+      { final: "ap", exampleId: "zap1" },
+      { final: "at", exampleId: "zat6" },
+      { final: "ak", exampleId: "zak1" },
+    ],
+  },
+  {
+    nucleus: "i", label: "i 组",
+    tip: "i 近普通话「衣」。但 ing/ik 里的 i 读得短而松，近英语 sit 的 i。",
+    finals: [
+      { final: "i", exampleId: "si1" },
+      { final: "iu", exampleId: "siu1" },
+      { final: "im", exampleId: "sim2" },
+      { final: "in", exampleId: "sin1" },
+      { final: "ing", exampleId: "sing1" },
+      { final: "ip", exampleId: "sip3" },
+      { final: "it", exampleId: "sit3" },
+      { final: "ik", exampleId: "sik1" },
+    ],
+  },
+  {
+    nucleus: "yu", label: "yu 组",
+    tip: "yu 就是普通话拼音 ü（鱼）。写 yu 不写 ü，也不要读成英语 you。",
+    finals: [
+      { final: "yu", exampleId: "syu1" },
+      { final: "yun", exampleId: "syun1" },
+      { final: "yut", exampleId: "syut3" },
+    ],
+  },
+  {
+    nucleus: "u", label: "u 组",
+    tip: "u 近普通话「乌」。ung/uk 里的 u 读得短而松，近英语 book 的 oo。",
+    finals: [
+      { final: "u", exampleId: "fu1" },
+      { final: "ui", exampleId: "fui1" },
+      { final: "un", exampleId: "fun1" },
+      { final: "ung", exampleId: "fung1" },
+      { final: "ut", exampleId: "fut3" },
+      { final: "uk", exampleId: "fuk1" },
+    ],
+  },
+  {
+    nucleus: "e", label: "e 组",
+    tip: "e 近英语 bed 的 e，嘴张得比普通话「欸」大。ei 里的 e 则收窄些。",
+    finals: [
+      { final: "e", exampleId: "se1" },
+      { final: "ei", exampleId: "sei3" },
+      { final: "eng", exampleId: "zeng6" },
+      { final: "ek", exampleId: "sek6" },
+    ],
+  },
+  {
+    nucleus: "oe", label: "oe 组",
+    tip: "oe 是圆唇的 e：先摆 e 的舌位，再把嘴唇收圆。普通话和英语都没有，要单独练。",
+    finals: [
+      { final: "oe", exampleId: "goe3" },
+      { final: "oeng", exampleId: "goeng1" },
+      { final: "oek", exampleId: "goek3" },
+    ],
+  },
+  {
+    nucleus: "eo", label: "eo 组",
+    tip: "eo 是短促的圆唇央元音，只出现在 eoi/eon/eot 里。eoi 近「需」的粤语读法，圆唇滑向 i。",
+    finals: [
+      { final: "eoi", exampleId: "seoi2" },
+      { final: "eon", exampleId: "seon3" },
+      { final: "eot", exampleId: "ceot1" },
+    ],
+  },
+  {
+    nucleus: "o", label: "o 组",
+    tip: "o 近普通话「哦」，嘴更圆。ou 里的 o 收窄，近英语 go 的元音。",
+    finals: [
+      { final: "o", exampleId: "ho2" },
+      { final: "oi", exampleId: "hoi1" },
+      { final: "ou", exampleId: "hou2" },
+      { final: "on", exampleId: "hon3" },
+      { final: "ong", exampleId: "hong1" },
+      { final: "ot", exampleId: "hot3" },
+      { final: "ok", exampleId: "hok6" },
+    ],
+  },
+  {
+    nucleus: "m/ng", label: "鼻音自成音节",
+    tip: "m 和 ng 可以自己构成一个音节，没有元音。唔 m4、五 ng5 就这样读。",
+    finals: [
+      { final: "m", exampleId: "m4" },
+      { final: "ng", exampleId: "ng5" },
+    ],
+  },
+];
+
+// —— 声调表 ——
+
+export interface ToneRow {
+  tone: number;
+  name: string;
+  contour: string;
+  /** 音高曲线点（0-5 度），画图用 */
+  points: [number, number][];
+  exampleId: string;
+  tip: string;
+}
+
+export const TONES: ToneRow[] = [
+  { tone: 1, name: "阴平", contour: "高平 55", points: [[0, 5], [1, 5]], exampleId: "si1", tip: "最高、最平，像普通话一声但更高更稳。" },
+  { tone: 2, name: "阴上", contour: "高升 35", points: [[0, 3], [1, 5]], exampleId: "si2", tip: "从中音升到高音，像普通话二声但起点更高。" },
+  { tone: 3, name: "阴去", contour: "中平 33", points: [[0, 3], [1, 3]], exampleId: "si3", tip: "中音平调，普通话没有完全对应的调。" },
+  { tone: 4, name: "阳平", contour: "低降 21", points: [[0, 2], [1, 1]], exampleId: "si4", tip: "低音再往下沉，像叹气收尾。" },
+  { tone: 5, name: "阳上", contour: "低升 23", points: [[0, 2], [1, 3]], exampleId: "si5", tip: "从低音缓缓升到中音，升幅比 2 调小。" },
+  { tone: 6, name: "阳去", contour: "低平 22", points: [[0, 2], [1, 2]], exampleId: "si6", tip: "低音平调，比 3 调低一截。" },
+];

@@ -1,0 +1,644 @@
+import { useMemo, useRef, useState } from "react";
+import { ITEM_BY_ID, SYLLABLES, TONES, parseSyllable, type Item } from "./course/items";
+import { EqBars, Jp } from "./components";
+import { usePlayer } from "./player";
+import { useProgress } from "./state";
+
+export type QuizMode = "listen-jp" | "jp-listen" | "tone";
+
+const ASPIRATION: Record<string, string> = {
+  b: "p", p: "b", d: "t", t: "d", g: "k", k: "g", z: "c", c: "z", gw: "kw", kw: "gw",
+};
+const CODAS = ["m", "n", "ng", "p", "t", "k"];
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j] as T, a[i] as T];
+  }
+  return a;
+}
+
+/** 两个音节的差异类型（干扰项教学意义 + 答错解释共用） */
+export function diffKind(a: string, b: string): string {
+  const pa = parseSyllable(a);
+  const pb = parseSyllable(b);
+  if (pa.initial === pb.initial && pa.final === pb.final) return "tone";
+  if (
+    pa.initial === pb.initial &&
+    ((pa.final.startsWith("aa") && pb.final === pa.final.slice(1)) ||
+      (pb.final.startsWith("aa") && pa.final === pb.final.slice(1)))
+  )
+    return "aa-a";
+  if (pa.initial === pb.initial) {
+    const strip = (f: string) => {
+      for (const c of ["ng", "m", "n", "p", "t", "k"]) {
+        if (f.endsWith(c) && f.length > c.length) return [f.slice(0, -c.length), c];
+      }
+      return [f, ""];
+    };
+    const [fa = "", ca = ""] = strip(pa.final);
+    const [fb = "", cb = ""] = strip(pb.final);
+    if (fa === fb && ca !== cb && CODAS.includes(ca) && CODAS.includes(cb)) return "coda";
+  }
+  if (pa.final === pb.final && ASPIRATION[pa.initial] === pb.initial) return "aspiration";
+  if (pa.final === pb.final) return "initial";
+  if (pa.initial === pb.initial) return "final";
+  return "other";
+}
+
+export function explainDiff(correct: Item, chosen: Item): string {
+  if (correct.kind !== "syllable" || chosen.kind !== "syllable") {
+    return `正确答案是 ${correct.hanzi} ${correct.jp}（${correct.gloss}）。`;
+  }
+  const kind = diffKind(correct.jp, chosen.jp);
+  const pc = parseSyllable(correct.jp);
+  const ph = parseSyllable(chosen.jp);
+  switch (kind) {
+    case "tone": {
+      const tc = TONES.find((t) => t.tone === pc.tone);
+      const th = TONES.find((t) => t.tone === ph.tone);
+      return `声母韵母都对，声调错了：${correct.jp} 是 ${pc.tone} 调（${tc?.contour}），你选的 ${chosen.jp} 是 ${ph.tone} 调（${th?.contour}）。`;
+    }
+    case "aa-a":
+      return `aa/a 长短之别：${correct.jp} 的韵母是 ${pc.final}，你选的 ${chosen.jp} 是 ${ph.final}。aa 嘴张大拖长，a 短促收住，是两个不同的韵母。`;
+    case "coda":
+      return `韵尾之别：${correct.jp} 收 -${pc.final.replace(/^[aeiouy]+/, "") || pc.final}，你选的 ${chosen.jp} 韵尾不同。-m 双唇闭合、-n 舌尖抵齿龈、-ng 舌根抬起；-p/-t/-k 是对应的入声短促收尾。`;
+    case "aspiration":
+      return `送气之别：${correct.jp} 的声母 ${pc.initial || "零声母"} 与你选的 ${ph.initial} 只差送气。用纸巾放在嘴前验：送气的那个会吹动纸巾。`;
+    case "initial":
+      return `声母不同：${correct.jp} 是 ${pc.initial || "零声母"} 开头，你选的 ${chosen.jp} 是 ${ph.initial || "零声母"} 开头。`;
+    case "final":
+      return `韵母不同：${correct.jp} 的韵母是 ${pc.final}，你选的 ${chosen.jp} 是 ${ph.final}。`;
+    default:
+      return `正确答案是 ${correct.hanzi} ${correct.jp}（${correct.gloss}），你选的是 ${chosen.hanzi} ${chosen.jp}。`;
+  }
+}
+
+/** 找教学性干扰项：优先只差一个特征的音节 */
+function distractors(target: Item, pool: Item[], n: number): Item[] {
+  const rank: Record<string, number> = {
+    tone: 0, "aa-a": 1, coda: 2, aspiration: 3, initial: 4, final: 5, other: 6,
+  };
+  const candidates = pool.filter((i) => i.id !== target.id);
+  const scored = candidates.map((i) => ({
+    item: i,
+    score:
+      target.kind === "syllable" && i.kind === "syllable"
+        ? (rank[diffKind(target.jp, i.jp)] ?? 6)
+        : 6,
+  }));
+  const byScore = new Map<number, Item[]>();
+  for (const s of scored) {
+    const list = byScore.get(s.score) ?? [];
+    list.push(s.item);
+    byScore.set(s.score, list);
+  }
+  const out: Item[] = [];
+  for (let score = 0; score <= 6 && out.length < n; score++) {
+    out.push(...shuffle(byScore.get(score) ?? []));
+  }
+  return out.slice(0, n);
+}
+
+interface Question {
+  target: Item;
+  options: Item[];
+  mode: QuizMode;
+}
+
+function buildQuestions(poolIds: string[], count: number, modes: QuizMode[]): Question[] {
+  const pool = poolIds
+    .map((id) => ITEM_BY_ID[id])
+    .filter((i): i is Item => Boolean(i));
+  // 干扰项池：题池 + 全部音节（保证能找到只差一个特征的干扰项）
+  const distractorPool = [...new Map([...pool, ...SYLLABLES].map((i) => [i.id, i])).values()];
+  const targets = shuffle(pool).slice(0, Math.min(count, pool.length));
+  return targets.map((target, idx) => {
+    const mode = modes[idx % modes.length] as QuizMode;
+    if (mode === "tone") return { target, options: [], mode };
+    const opts = shuffle([target, ...distractors(target, distractorPool, 3)]);
+    return { target, options: opts, mode };
+  });
+}
+
+export function QuizSession({
+  poolIds,
+  count = 5,
+  modes,
+  onFinish,
+  finishLabel = "完成",
+}: {
+  poolIds: string[];
+  count?: number;
+  modes: QuizMode[];
+  onFinish?: (score: number, total: number) => void;
+  finishLabel?: string;
+}) {
+  const { play, playingId } = usePlayer();
+  const { recordAnswer } = useProgress();
+  const [round, setRound] = useState(0);
+  const questions = useMemo(
+    () => buildQuestions(poolIds, count, modes),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [round],
+  );
+  const [index, setIndex] = useState(0);
+  // selected 只是「试听后暂选」；submitted 才是判分。两者必须分开：
+  // 点选项卡片只试听+高亮，点「确定」才判对错、记录成绩。
+  const [selected, setSelected] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [score, setScore] = useState(0);
+  const [done, setDone] = useState(false);
+  const [started, setStarted] = useState(false);
+  const submittedRef = useRef(false);
+
+  const q = questions[index];
+  if (!q) return <p className="text-sm text-[var(--dim)]">题池为空。</p>;
+
+  const answered = submitted;
+  const correctId = q.mode === "tone" ? String(parseSyllable(q.target.jp).tone) : q.target.id;
+  const isCorrect = submitted && selected === correctId;
+
+  const start = () => {
+    setStarted(true);
+    if (q.mode !== "jp-listen") play(q.target.id);
+  };
+
+  /** 点选项卡片：只试听 + 高亮选中，可反复改选；绝不判分、不记录。
+   *  判分后点卡片仍可试听对比，但不再改变选中与判分结果。 */
+  const preview = (id: string, audioId: string) => {
+    if (!submittedRef.current) setSelected(id);
+    play(audioId);
+  };
+
+  /** 点「确定」才判分，且每题只记录一次。 */
+  const confirm = () => {
+    if (submittedRef.current || selected === null) return;
+    submittedRef.current = true;
+    setSubmitted(true);
+    const ok = selected === correctId;
+    if (ok) setScore((s) => s + 1);
+    recordAnswer(q.target.id, ok);
+  };
+
+  const next = () => {
+    if (index + 1 >= questions.length) {
+      setDone(true);
+      onFinish?.(score, questions.length);
+    } else {
+      const nq = questions[index + 1] as Question;
+      setIndex(index + 1);
+      setSelected(null);
+      setSubmitted(false);
+      submittedRef.current = false;
+      if (nq.mode !== "jp-listen") play(nq.target.id);
+    }
+  };
+
+  const restart = () => {
+    setRound((r) => r + 1);
+    setIndex(0);
+    setSelected(null);
+    setSubmitted(false);
+    submittedRef.current = false;
+    setScore(0);
+    setDone(false);
+    setStarted(false);
+  };
+
+  if (!started) {
+    return (
+      <button
+        type="button"
+        onClick={start}
+        className="w-full rounded-lg bg-[var(--accent)] py-3 font-medium text-[var(--on-accent)]"
+      >
+        开始练习（{questions.length} 题）
+      </button>
+    );
+  }
+
+  if (done) {
+    return (
+      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-center">
+        <div className="text-3xl font-bold">
+          {score} / {questions.length}
+        </div>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          {score === questions.length
+            ? "全对，拼读已经成系统了。"
+            : score >= questions.length * 0.6
+              ? "不错，错题已进复习队列，拼读挑战里会再遇到。"
+              : "错题已进复习队列。回看对应课程再练一轮。"}
+        </p>
+        <button
+          type="button"
+          onClick={restart}
+          className="mt-3 rounded-lg bg-[var(--surface2)] px-5 py-2.5 font-medium"
+        >
+          再来一轮
+        </button>
+      </div>
+    );
+  }
+
+  const chosenItem = q.options.find((o) => o.id === selected);
+
+  return (
+    <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="flex items-center justify-between text-sm text-[var(--dim)]">
+        <span>
+          第 {index + 1} / {questions.length} 题 · 得分 {score}
+        </span>
+        <span>
+          {q.mode === "listen-jp" && "听音选粤拼"}
+          {q.mode === "jp-listen" && "看粤拼选读音"}
+          {q.mode === "tone" && "声调听辨"}
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]">
+        <div
+          className="h-full bg-[var(--accent)] transition-all"
+          style={{ width: `${(index / questions.length) * 100}%` }}
+        />
+      </div>
+
+      <p className="mt-3 text-center text-sm text-[var(--dim)]">
+        点卡片先听，可反复试听改选；点『确定』才判对错
+      </p>
+
+      {q.mode === "listen-jp" && (
+        <div className="mt-3 text-center">
+          <p className="mb-2 font-medium">听读音，选粤拼</p>
+          <button
+            type="button"
+            aria-label="重播题目读音"
+            onClick={() => play(q.target.id)}
+            className="rounded-full bg-[var(--accent-soft)] px-6 py-3 text-lg font-medium"
+          >
+            {playingId === q.target.id ? <EqBars /> : "🔊"} 重播题目读音
+          </button>
+        </div>
+      )}
+      {q.mode === "tone" && (
+        <div className="mt-3 text-center">
+          <p className="mb-2 font-medium">听读音，这是几调？</p>
+          <button
+            type="button"
+            aria-label="重播题目读音"
+            onClick={() => play(q.target.id)}
+            className="rounded-full bg-[var(--accent-soft)] px-6 py-3 text-lg font-medium"
+          >
+            {playingId === q.target.id ? <EqBars /> : "🔊"} 重播题目读音
+          </button>
+        </div>
+      )}
+      {q.mode === "jp-listen" && (
+        <div className="mt-3 text-center">
+          <Jp jp={q.target.jp} className="text-4xl font-bold" />
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            先自己拼读，再逐个点下面的读音试听，选出匹配的
+          </p>
+        </div>
+      )}
+
+      {q.mode === "tone" ? (
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {TONES.map((t) => {
+            const id = String(t.tone);
+            const state = !answered
+              ? id === selected
+                ? "bg-[var(--accent-soft)] outline outline-2 outline-[var(--accent)]"
+                : "bg-[var(--surface2)]"
+              : id === correctId
+                ? "bg-[var(--green)] text-white"
+                : id === selected
+                  ? "bg-[var(--red)] text-white"
+                  : "bg-[var(--surface2)] opacity-50";
+            return (
+              <button
+                key={t.tone}
+                type="button"
+                aria-pressed={!answered && id === selected}
+                aria-label={
+                  answered
+                    ? `试听 ${t.tone} 调 ${t.name} 例字读音`
+                    : `试听并选中 ${t.tone} 调 ${t.name}`
+                }
+                onClick={() => preview(id, t.exampleId)}
+                className={`rounded-lg py-3 ${state}`}
+              >
+                <span className="text-2xl font-bold">{t.tone}</span>
+                <span className="block text-xs">{t.name} · {t.contour}</span>
+                <span className="mt-0.5 block text-xs">
+                  {playingId === t.exampleId ? <EqBars /> : "🔊"}
+                  {!answered && id === selected ? " 已选中" : ""}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {q.options.map((opt, i) => {
+            const state = !answered
+              ? opt.id === selected
+                ? "bg-[var(--accent-soft)] outline outline-2 outline-[var(--accent)]"
+                : "bg-[var(--surface2)]"
+              : opt.id === q.target.id
+                ? "bg-[var(--green-soft)] outline outline-2 outline-[var(--green)]"
+                : opt.id === selected
+                  ? "bg-[var(--red-soft)] outline outline-2 outline-[var(--red)]"
+                  : "bg-[var(--surface2)] opacity-50";
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={!answered && opt.id === selected}
+                aria-label={
+                  answered
+                    ? q.mode === "listen-jp"
+                      ? `试听粤拼 ${opt.jp} 的读音`
+                      : `试听读音 ${"ABCD"[i]}`
+                    : q.mode === "listen-jp"
+                      ? `试听并选中粤拼 ${opt.jp}`
+                      : `试听并选中读音 ${"ABCD"[i]}`
+                }
+                onClick={() => preview(opt.id, opt.id)}
+                className={`rounded-lg px-3 py-3.5 text-center ${state}`}
+              >
+                {q.mode === "listen-jp" ? (
+                  <Jp jp={opt.jp} className="text-xl font-bold" />
+                ) : (
+                  <span className="flex items-center justify-center gap-2 text-lg font-medium">
+                    {playingId === opt.id ? <EqBars /> : "🔊"} 读音 {"ABCD"[i]}
+                    {answered && (
+                      <span className="text-base">
+                        {opt.hanzi} <Jp jp={opt.jp} className="font-bold" />
+                      </span>
+                    )}
+                  </span>
+                )}
+                {answered && q.mode === "listen-jp" && (
+                  <span className="mt-0.5 block text-sm text-[var(--dim)]">
+                    {opt.hanzi} · {opt.gloss}
+                  </span>
+                )}
+                {!answered && opt.id === selected && (
+                  <span className="mt-0.5 block text-xs font-medium text-[var(--accent)]">
+                    已选中，可继续试听改选
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {!answered && (
+        <button
+          type="button"
+          disabled={selected === null}
+          onClick={confirm}
+          className={`mt-4 w-full rounded-lg py-3 font-medium ${
+            selected === null
+              ? "cursor-not-allowed bg-[var(--surface2)] text-[var(--dim)] opacity-60"
+              : "bg-[var(--accent)] text-[var(--on-accent)]"
+          }`}
+        >
+          确定
+        </button>
+      )}
+
+      {answered && (
+        <div
+          role="status"
+          className={`mt-4 rounded-lg p-3 text-sm leading-relaxed ${
+            isCorrect ? "bg-[var(--green-soft)]" : "bg-[var(--red-soft)]"
+          }`}
+        >
+          {isCorrect ? (
+            <span>
+              ✓ 答对了：{q.target.hanzi} <Jp jp={q.target.jp} className="font-bold" />（
+              {q.target.gloss}）
+            </span>
+          ) : q.mode === "tone" ? (
+            <span>
+              ✗ 这是 {correctId} 调：{q.target.hanzi}{" "}
+              <Jp jp={q.target.jp} className="font-bold" />。
+              {TONES.find((t) => t.tone === Number(correctId))?.tip}
+            </span>
+          ) : chosenItem ? (
+            <span>✗ {explainDiff(q.target, chosenItem)}</span>
+          ) : null}
+          <button
+            type="button"
+            onClick={next}
+            className="mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 font-medium text-[var(--on-accent)]"
+          >
+            {index + 1 >= questions.length ? finishLabel : "下一题"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 重置练习记录入口（二次确认）：只清答题成绩与复习队列，
+ * 不清已会标记与课程完成状态。供被旧版误判污染记录时手动清理，不自动执行。
+ */
+export function ResetPracticeRecords() {
+  const { resetPractice } = useProgress();
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState(false);
+
+  if (done) {
+    return (
+      <p role="status" className="text-sm text-[var(--green)]">
+        ✓ 练习记录已重置：答题成绩与复习队列已清空，已会标记保留。
+      </p>
+    );
+  }
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        className="text-sm text-[var(--dim)] underline"
+      >
+        重置练习记录
+      </button>
+    );
+  }
+  return (
+    <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5">
+      <p className="text-sm leading-relaxed">
+        确定重置练习记录？将清空答题对错记录、课后小练习成绩和复习队列；
+        <strong>已会标记和课程完成状态保留</strong>。
+      </p>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            resetPractice();
+            setConfirming(false);
+            setDone(true);
+          }}
+          className="flex-1 rounded-lg bg-[var(--red)] py-2.5 font-medium text-white"
+        >
+          确认重置
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirming(false)}
+          className="flex-1 rounded-lg bg-[var(--surface2)] py-2.5 font-medium"
+        >
+          取消
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** 拼读挑战：只给粤拼自己读，揭示后自评；不熟的进复习队列反复出现 */
+export function Challenge() {
+  const { play, playingId } = usePlayer();
+  const { itemState, mark, recordAnswer } = useProgress();
+  const [deck, setDeck] = useState<Item[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [knownCount, setKnownCount] = useState(0);
+
+  const reviewQueue = useMemo(() => {
+    const out: Item[] = [];
+    for (const [id, st] of itemState) {
+      const item = ITEM_BY_ID[id];
+      if (!item) continue;
+      const explicit = st.correct === 0 && st.wrong === 0;
+      if (st.status === "learning" && (explicit || st.wrong >= st.correct) && st.wrong + (explicit ? 1 : 0) > 0) {
+        out.push(item);
+      }
+    }
+    return out;
+  }, [itemState]);
+
+  const start = () => {
+    const seen = new Set(itemState.keys());
+    const fresh = shuffle(
+      Object.values(ITEM_BY_ID).filter((i) => !seen.has(i.id) && i.kind !== "line"),
+    );
+    const lines = shuffle(Object.values(ITEM_BY_ID).filter((i) => i.kind === "line" && !seen.has(i.id)));
+    const cards = [...shuffle(reviewQueue), ...fresh, ...lines].slice(0, 15);
+    setDeck(cards.length ? cards : shuffle(Object.values(ITEM_BY_ID)).slice(0, 15));
+    setIndex(0);
+    setRevealed(false);
+    setKnownCount(0);
+  };
+
+  if (!deck) {
+    return (
+      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+        <p className="text-sm leading-relaxed text-[var(--dim)]">
+          只给粤拼，先出声拼读，再揭示汉字和读音自评。
+          {reviewQueue.length > 0
+            ? `复习队列里有 ${reviewQueue.length} 个不熟的，会优先出现。`
+            : "复习队列是空的——答错或标记不熟的会出现在这里反复练。"}
+        </p>
+        <button
+          type="button"
+          onClick={start}
+          className="mt-3 w-full rounded-lg bg-[var(--accent)] py-3 font-medium text-[var(--on-accent)]"
+        >
+          开始拼读挑战（15 张）
+        </button>
+      </div>
+    );
+  }
+
+  const item = deck[index];
+  if (!item) {
+    return (
+      <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-center">
+        <div className="text-2xl font-bold">本轮完成</div>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          {deck.length} 张里读对 {knownCount} 张。不熟的已留在复习队列，下轮还会出现。
+        </p>
+        <button
+          type="button"
+          onClick={() => setDeck(null)}
+          className="mt-3 rounded-lg bg-[var(--surface2)] px-5 py-2.5 font-medium"
+        >
+          回到练习菜单
+        </button>
+      </div>
+    );
+  }
+
+  const rate = (known: boolean) => {
+    if (known) {
+      mark(item.id, "known");
+      setKnownCount((c) => c + 1);
+    } else {
+      mark(item.id, "learning");
+      recordAnswer(item.id, false);
+    }
+    setIndex(index + 1);
+    setRevealed(false);
+  };
+
+  return (
+    <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="flex justify-between text-sm text-[var(--dim)]">
+        <span>第 {index + 1} / {deck.length} 张</span>
+        <span>复习队列 {reviewQueue.length}</span>
+      </div>
+      <div className="py-8 text-center">
+        <Jp jp={item.jp} className="text-4xl font-bold leading-relaxed" />
+        {revealed && (
+          <button
+            type="button"
+            aria-label={`听读音 ${item.hanzi}`}
+            onClick={() => play(item.id)}
+            className="mt-4 flex w-full items-center justify-center gap-2.5"
+          >
+            <span className="text-3xl font-semibold">{item.hanzi}</span>
+            {playingId === item.id ? <EqBars /> : <span>🔊</span>}
+            <span className="text-sm text-[var(--dim)]">{item.gloss}</span>
+          </button>
+        )}
+      </div>
+      {!revealed ? (
+        <button
+          type="button"
+          onClick={() => {
+            setRevealed(true);
+            play(item.id);
+          }}
+          className="w-full rounded-lg bg-[var(--accent)] py-3 font-medium text-[var(--on-accent)]"
+        >
+          我读完了，揭示
+        </button>
+      ) : (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => rate(true)}
+            className="flex-1 rounded-lg bg-[var(--green-soft)] py-3 font-medium text-[var(--green)]"
+          >
+            ✓ 会读
+          </button>
+          <button
+            type="button"
+            onClick={() => rate(false)}
+            className="flex-1 rounded-lg bg-[var(--red-soft)] py-3 font-medium text-[var(--red)]"
+          >
+            不熟，再练
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

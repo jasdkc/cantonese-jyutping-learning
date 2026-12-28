@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "react": "19.2.5",
+    "react-dom": "19.2.5"
+  },
+  "description": "粤语拼音（Jyutping）发音教学：8 课学会看粤拼自己拼读，预生成香港粤语音频点读。",
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "bun-plugin-tailwind": "0.0.15",
+    "tailwindcss": "4.1.13",
+    "typescript": "5.6.3"
+  },
+  "name": "cantonese-jyutping-learning",
+  "private": true,
+  "scripts": {
+    "build": "bun ./scripts/build.mjs",
+    "dev": "python3 -m http.server 8000",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module"
+}

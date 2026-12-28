@@ -1,0 +1,87 @@
+# 粤语拼音发音教学
+
+给没怎么学过粤语、或粤语比较普通的人：学会**看着粤语拼音（Jyutping）自己拼读**，
+而不是点着听。讲解用简体中文，例字用繁体并附普通话释义。
+
+纯静态站点，无后端、无账号、无统计。GitHub Pages 从 `main` 分支根目录直接发布，
+所有资源都是相对路径，子路径部署（如 `https://<user>.github.io/cantonese-jyutping-learning/`）可直接用。
+
+## 功能
+
+- **8 课闯关**：音节结构 → 六个声调 → 声母 → 韵母元音 → 韵尾 →
+  日常词拼读 → 歌词迁移 → 误读总结。全站粤拼三色编码：声母蓝、韵母绿、声调数字红。
+- **171 条预生成香港粤语音频**点读（例字、日常词、歌词句），正常/慢速两档，
+  当前课音频后台预解码缓存。不用设备端语音合成，不会读成普通话。
+- **练习**：听音选粤拼、看粤拼选读音、声调听辨、拼读挑战。
+  选择题两步操作——点卡片只试听并选中（可反复试听改选），点「确定」才判对错；
+  干扰项只差声调、长短或韵尾，答错给针对性解释，错题进复习队列。
+- **速查表**：声母 / 韵母 / 声调全表，可搜粤拼、汉字或释义。
+- **进度存浏览器 localStorage**：已会标记、答题成绩、复习队列、课程完成
+  都在本机浏览器里，刷新不丢；换设备/清浏览器数据不会同步。
+  「重置练习记录」只清答题成绩与复习队列，保留已会标记。
+
+粤拼拼写按香港语言学学会粤语拼音方案核对：
+[方案说明（jyutping.org）](https://jyutping.org/en/jyutping/) ·
+[香港语言学学会](https://lshk.org/jyutping-scheme/)
+
+## 本地运行
+
+仓库根目录就是站点根目录，起任意静态服务器即可：
+
+```bash
+python3 -m http.server 8000
+# 打开 http://localhost:8000/
+```
+
+也可以直接双击 `index.html` 用浏览器打开（音频数据已打包在页面资源里）。
+
+## 项目结构
+
+```
+index.html                  站点入口（Pages 从仓库根目录发布）
+assets/app.js, app.css      构建产物（提交入库，Pages 直接用）
+assets/audio-data-*.js      预生成音频数据分片（base64，见下）
+src/                        React + TypeScript 源码
+  course/items.ts           例字/词/歌词句注册表（加词先加这里）
+  course/lessons.ts         8 课内容
+  course/audio.ts           音频数据层（解码 base64）
+  state.tsx                 进度（localStorage）
+  player.tsx                常驻播放器
+scripts/build.mjs           构建脚本（Bun + Tailwind）
+scripts/generate-audio.py   音频重新生成 + 打包脚本
+scripts/audio-manifest.json 音频清单（id -> 合成文本）
+```
+
+## 开发
+
+改源码后重新构建，并把 `assets/app.js` / `assets/app.css` 一起提交：
+
+```bash
+bun install
+bun run build       # 输出 assets/app.js + assets/app.css
+bun run typecheck   # 可选
+```
+
+## 音频数据
+
+录音不是实时合成的，而是预生成后打包进仓库的数据文件：
+171 条 mp3 以 base64 文本形式存在 `assets/audio-data-*.js` 分片里，
+`index.html` 加载后挂到 `window.__JYUTPING_AUDIO__`，播放时解码为 Blob。
+这样仓库里只有文本文件，推送后站点开箱就能发音。
+
+重新生成（例如加了新词）：
+
+```bash
+pip install edge-tts                 # 一次性；合成需联网
+python3 scripts/generate-audio.py    # 全量重生成并打包
+python3 scripts/generate-audio.py --only si1 gwong2   # 只重录指定条目
+python3 scripts/generate-audio.py --pack-only audio-raw  # 只打包已有 mp3
+```
+
+- 引擎：Microsoft Edge TTS，香港粤语具名语音 `zh-HK-HiuGaaiNeural`，语速 `-10%`；
+  合成文本与卡片汉字逐条一致（见 `scripts/audio-manifest.json`）。
+- 中间产物 mp3 在 `audio-raw/`（已 gitignore）；装有 ffmpeg 时自动裁首尾静音。
+- 打包后脚本会自动更新 `index.html` 里的分片引用，提交 `assets/audio-data-*.js`
+  和 `index.html` 即可。
+- 加词流程：`src/course/items.ts` 登记一条 → `scripts/audio-manifest.json`
+  加同一 id 与汉字 → 跑上面的生成脚本 → `bun run build`。

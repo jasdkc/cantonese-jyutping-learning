@@ -1,0 +1,569 @@
+import { useEffect, useMemo, useState } from "react";
+import { LESSONS, type Block, type Lesson } from "./course/lessons";
+import { ALL_ITEMS, ITEM_BY_ID } from "./course/items";
+import {
+  FinalsTable,
+  HeroSyllable,
+  InitialsTable,
+  ItemCard,
+  ItemCardById,
+  LineCard,
+  ToneChart,
+  WordCard,
+} from "./components";
+import { Challenge, QuizSession, ResetPracticeRecords, type QuizMode } from "./quiz";
+import { AudioProvider, usePlayer } from "./player";
+import { ProgressProvider, useProgress } from "./state";
+
+type View = "course" | "practice" | "reference";
+
+export function App() {
+  return (
+    <AudioProvider>
+      <ProgressProvider>
+        <Shell />
+      </ProgressProvider>
+    </AudioProvider>
+  );
+}
+
+function Shell() {
+  const [view, setView] = useState<View>("course");
+  const [lessonId, setLessonId] = useState(LESSONS[0]?.id ?? "l1");
+  const { slow, toggleSlow, cacheProgress } = usePlayer();
+
+  const tabs: { id: View; label: string }[] = [
+    { id: "course", label: "课程" },
+    { id: "practice", label: "练习" },
+    { id: "reference", label: "速查" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/95 pt-safe backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-2">
+          <nav className="flex flex-1 gap-1" aria-label="主导航">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={view === t.id}
+                onClick={() => setView(t.id)}
+                className={`flex-1 rounded-lg py-2 font-medium sm:flex-none sm:px-6 ${
+                  view === t.id
+                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                    : "bg-[var(--surface2)] text-[var(--dim)]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <button
+            type="button"
+            aria-pressed={slow}
+            aria-label="切换慢速播放"
+            onClick={toggleSlow}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${
+              slow
+                ? "bg-[var(--accent-soft)] text-[var(--accent)] outline outline-1 outline-[var(--accent)]"
+                : "bg-[var(--surface2)] text-[var(--dim)]"
+            }`}
+          >
+            {slow ? "慢速中" : "慢速"}
+          </button>
+        </div>
+        {cacheProgress && (
+          <div className="mx-auto max-w-3xl px-3 pb-1.5 text-xs text-[var(--dim)]" role="status">
+            正在缓存本课音频 {cacheProgress.done}/{cacheProgress.total}，缓存完点读更跟手…
+          </div>
+        )}
+      </header>
+
+      <main className="mx-auto max-w-3xl px-3 pb-10">
+        {view === "course" && (
+          <CourseView lessonId={lessonId} onSelectLesson={setLessonId} />
+        )}
+        {view === "practice" && <PracticeView />}
+        {view === "reference" && <ReferenceView />}
+      </main>
+    </div>
+  );
+}
+
+// ——— 课程 ———
+
+function lessonAudioIds(lesson: Lesson): string[] {
+  const ids = new Set<string>(lesson.quizPool);
+  const add = (id?: string) => {
+    if (id) ids.add(id);
+  };
+  for (const b of lesson.blocks) {
+    if (b.type === "hero") add(b.itemId);
+    if (b.type === "cards" || b.type === "words" || b.type === "lines")
+      b.itemIds.forEach(add);
+    if (b.type === "contrast") b.pairs.flat().forEach(add);
+    if (b.type === "tips") b.items.forEach((t) => t.itemIds?.forEach(add));
+    if (b.type === "tones")
+      ["si1", "si2", "si3", "si4", "si5", "si6"].forEach(add);
+  }
+  // 词的逐音节音频也缓存
+  for (const id of [...ids]) {
+    const item = ITEM_BY_ID[id];
+    if (item && item.kind !== "syllable") item.jp.split(" ").forEach(add);
+  }
+  return [...ids].filter((id) => ITEM_BY_ID[id]);
+}
+
+function CourseView({
+  lessonId,
+  onSelectLesson,
+}: {
+  lessonId: string;
+  onSelectLesson: (id: string) => void;
+}) {
+  const [listOpen, setListOpen] = useState(false);
+  const { lessonState, isKnown } = useProgress();
+  const { preload } = usePlayer();
+  const lesson = LESSONS.find((l) => l.id === lessonId) ?? (LESSONS[0] as Lesson);
+  const lessonIndex = LESSONS.findIndex((l) => l.id === lesson.id);
+
+  useEffect(() => {
+    preload(lessonAudioIds(lesson));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson.id]);
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 py-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-bold">
+            第 {lessonIndex + 1} 课 · {lesson.title}
+          </h1>
+          <p className="truncate text-sm text-[var(--dim)]">{lesson.subtitle}</p>
+        </div>
+        <button
+          type="button"
+          aria-expanded={listOpen}
+          onClick={() => setListOpen((o) => !o)}
+          className="shrink-0 rounded-lg bg-[var(--surface2)] px-3 py-2 text-sm font-medium"
+        >
+          课程列表 {listOpen ? "▲" : "▼"}
+        </button>
+      </div>
+
+      {listOpen && (
+        <ol className="mb-4 overflow-hidden rounded-[var(--radius)] border border-[var(--border)]">
+          {LESSONS.map((l, i) => {
+            const st = lessonState.get(l.id);
+            const knownInPool = l.quizPool.filter((id) => isKnown(id)).length;
+            return (
+              <li key={l.id} className={i > 0 ? "border-t border-[var(--border)]" : ""}>
+                <button
+                  type="button"
+                  aria-current={l.id === lesson.id}
+                  onClick={() => {
+                    onSelectLesson(l.id);
+                    setListOpen(false);
+                    window.scrollTo({ top: 0 });
+                  }}
+                  className={`flex w-full items-center gap-3 px-3 py-3 text-left ${
+                    l.id === lesson.id ? "bg-[var(--accent-soft)]" : "bg-[var(--surface)]"
+                  }`}
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${
+                      st?.completed
+                        ? "bg-[var(--green)] text-white"
+                        : "bg-[var(--surface2)] text-[var(--dim)]"
+                    }`}
+                  >
+                    {st?.completed ? "✓" : i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{l.title}</span>
+                    <span className="block truncate text-sm text-[var(--dim)]">{l.subtitle}</span>
+                  </span>
+                  <span className="shrink-0 text-sm text-[var(--dim)]">
+                    {st?.completed
+                      ? st.quizTotal > 0
+                        ? `小练习 ${st.quizBest}/${st.quizTotal}`
+                        : "已完成"
+                      : `已会 ${knownInPool}/${l.quizPool.length}`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <p className="mb-4 rounded-lg bg-[var(--accent-soft)] px-3 py-2.5 text-sm leading-relaxed">
+        <strong>本课目标：</strong>
+        {lesson.goal}
+      </p>
+
+      <div className="space-y-5">
+        {lesson.blocks.map((block, i) => (
+          <BlockView key={i} block={block} />
+        ))}
+      </div>
+
+      <section className="mt-8">
+        <h2 className="mb-2 text-lg font-bold">课末小练习</h2>
+        <LessonQuiz key={lesson.id} lesson={lesson} />
+      </section>
+
+      <div className="mt-6 flex gap-2">
+        {lessonIndex > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectLesson((LESSONS[lessonIndex - 1] as Lesson).id);
+              window.scrollTo({ top: 0 });
+            }}
+            className="flex-1 rounded-lg bg-[var(--surface2)] py-3 font-medium"
+          >
+            ← 上一课
+          </button>
+        )}
+        {lessonIndex < LESSONS.length - 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectLesson((LESSONS[lessonIndex + 1] as Lesson).id);
+              window.scrollTo({ top: 0 });
+            }}
+            className="flex-1 rounded-lg bg-[var(--accent)] py-3 font-medium text-[var(--on-accent)]"
+          >
+            下一课 →
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LessonQuiz({ lesson }: { lesson: Lesson }) {
+  const { completeLesson, lessonState } = useProgress();
+  const st = lessonState.get(lesson.id);
+  return (
+    <>
+      {st?.completed && (
+        <p className="mb-2 text-sm text-[var(--green)]">
+          {st.quizTotal > 0
+            ? `✓ 已完成，最佳成绩 ${st.quizBest}/${st.quizTotal}。可以再练一轮刷新成绩。`
+            : "✓ 已完成。可以再练一轮记录成绩。"}
+        </p>
+      )}
+      <QuizSession
+        poolIds={lesson.quizPool}
+        count={5}
+        modes={["listen-jp", "jp-listen"]}
+        finishLabel="完成本课"
+        onFinish={(score, total) => completeLesson(lesson.id, score, total)}
+      />
+    </>
+  );
+}
+
+function BlockView({ block }: { block: Block }) {
+  switch (block.type) {
+    case "text":
+      return (
+        <section>
+          {block.title && <h3 className="mb-1.5 font-bold">{block.title}</h3>}
+          {block.body.map((p, i) => (
+            <p key={i} className="mb-2 leading-relaxed text-[var(--text)]">
+              {p}
+            </p>
+          ))}
+        </section>
+      );
+    case "hero":
+      return <HeroSyllable itemId={block.itemId} caption={block.caption} />;
+    case "cards":
+      return (
+        <section>
+          {block.title && <h3 className="mb-2 font-bold">{block.title}</h3>}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {block.itemIds.map((id) => (
+              <ItemCardById key={id} id={id} />
+            ))}
+          </div>
+          {block.note && (
+            <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{block.note}</p>
+          )}
+        </section>
+      );
+    case "contrast":
+      return (
+        <section>
+          {block.title && <h3 className="mb-2 font-bold">{block.title}</h3>}
+          <div className="space-y-2">
+            {block.pairs.map(([a, b]) => (
+              <div key={`${a}-${b}`} className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+                <ItemCardById id={a} />
+                <span className="self-center text-sm font-bold text-[var(--dim)]">vs</span>
+                <ItemCardById id={b} />
+              </div>
+            ))}
+          </div>
+          {block.note && (
+            <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{block.note}</p>
+          )}
+        </section>
+      );
+    case "tones":
+      return <ToneChart />;
+    case "initials":
+      return <InitialsTable />;
+    case "finals":
+      return <FinalsTable nuclei={block.nuclei} />;
+    case "words":
+      return (
+        <section>
+          {block.title && <h3 className="mb-2 font-bold">{block.title}</h3>}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {block.itemIds.map((id) => {
+              const item = ITEM_BY_ID[id];
+              return item ? <WordCard key={id} item={item} /> : null;
+            })}
+          </div>
+          {block.note && (
+            <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{block.note}</p>
+          )}
+        </section>
+      );
+    case "lines":
+      return (
+        <div className="space-y-2">
+          {block.itemIds.map((id) => {
+            const item = ITEM_BY_ID[id];
+            return item ? <LineCard key={id} item={item} /> : null;
+          })}
+        </div>
+      );
+    case "tips":
+      return (
+        <div className="space-y-2">
+          {block.items.map((tip) => (
+            <section
+              key={tip.title}
+              className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5"
+            >
+              <h3 className="font-bold">{tip.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{tip.body}</p>
+              {tip.itemIds && tip.itemIds.length > 0 && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {tip.itemIds.map((id) => (
+                    <ItemCardById key={id} id={id} />
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      );
+  }
+}
+
+// ——— 练习 ———
+
+const TONE_POOL = [
+  "si1", "si2", "si3", "si4", "si5", "si6",
+  "fu1", "fu2", "fu3", "fu4", "fu5", "fu6",
+];
+const ALL_POOL = ALL_ITEMS.filter((i) => i.kind !== "line").map((i) => i.id);
+
+function PracticeView() {
+  const [mode, setMode] = useState<QuizMode | "challenge" | null>(null);
+  const { itemState } = useProgress();
+  const known = [...itemState.values()].filter((s) => s.status === "known").length;
+
+  const entries: { id: QuizMode | "challenge"; title: string; desc: string }[] = [
+    { id: "listen-jp", title: "听音选粤拼", desc: "听读音，从四个粤拼里选对的。干扰项只差声调、长短或韵尾。" },
+    { id: "jp-listen", title: "看粤拼选读音", desc: "先自己拼读，再逐个点四条读音试听改选，点『确定』才判对错。" },
+    { id: "tone", title: "声调听辨专项", desc: "专磨 3/6、2/5 两对易混声调。" },
+    { id: "challenge", title: "拼读挑战", desc: "只给粤拼自己读，自评会/不熟；不熟的进复习队列反复出现。" },
+  ];
+
+  return (
+    <div className="py-3">
+      <p className="mb-3 text-sm text-[var(--dim)]">
+        已标记已会 {known} 个。答错的自动进复习队列，在拼读挑战里优先出现。
+      </p>
+      {mode === null ? (
+        <div className="space-y-2">
+          {entries.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => setMode(e.id)}
+              className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-left"
+            >
+              <span className="text-lg font-bold">{e.title}</span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{e.desc}</span>
+            </button>
+          ))}
+          <div className="pt-3">
+            <ResetPracticeRecords />
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+              只清答题成绩与复习队列，不清已会标记。之前被误判的记录可以在这里手动清掉。
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={() => setMode(null)}
+            className="mb-3 rounded-lg bg-[var(--surface2)] px-3 py-2 text-sm font-medium"
+          >
+            ← 练习菜单
+          </button>
+          <h2 className="mb-2 text-lg font-bold">
+            {entries.find((e) => e.id === mode)?.title}
+          </h2>
+          {mode === "challenge" ? (
+            <Challenge />
+          ) : (
+            <QuizSession
+              key={mode}
+              poolIds={mode === "tone" ? TONE_POOL : ALL_POOL}
+              count={10}
+              modes={[mode]}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ——— 速查 ———
+
+function ReferenceView() {
+  const [query, setQuery] = useState("");
+  const [section, setSection] = useState<"initials" | "finals" | "tones">("initials");
+  const { reset } = useProgress();
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return ALL_ITEMS.filter(
+      (i) =>
+        i.jp.toLowerCase().includes(q) ||
+        i.hanzi.includes(q) ||
+        i.gloss.includes(q),
+    ).slice(0, 30);
+  }, [query]);
+
+  return (
+    <div className="py-3">
+      <label className="block">
+        <span className="sr-only">搜索例字</span>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜粤拼 / 汉字 / 释义，如 gwong、廣、谢谢"
+          className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
+        />
+      </label>
+
+      {query.trim() ? (
+        results.length ? (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {results.map((item) =>
+              item.kind === "word" ? (
+                <div key={item.id} className="col-span-2 sm:col-span-1">
+                  <WordCard item={item} />
+                </div>
+              ) : (
+                <ItemCard key={item.id} item={item} />
+              ),
+            )}
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-[var(--dim)]">
+            课程词库里没找到「{query}」。可以搜声母（如 gw）、韵母（如 oeng）或释义关键词。
+          </p>
+        )
+      ) : (
+        <>
+          <div className="mt-3 flex gap-1" role="tablist" aria-label="速查表">
+            {(
+              [
+                ["initials", "声母表"],
+                ["finals", "韵母表"],
+                ["tones", "声调表"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={section === id}
+                onClick={() => setSection(id)}
+                className={`flex-1 rounded-lg py-2 font-medium ${
+                  section === id
+                    ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                    : "bg-[var(--surface2)] text-[var(--dim)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4">
+            {section === "initials" && <InitialsTable />}
+            {section === "finals" && <FinalsTable />}
+            {section === "tones" && <ToneChart />}
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
+            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；所有读音为预生成的香港粤语音频。
+          </p>
+          <div className="mt-8 border-t border-[var(--border)] pt-4">
+            <div className="mb-4">
+              <ResetPracticeRecords />
+              <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+                只清答题成绩与复习队列，不清已会标记和课程完成状态。
+              </p>
+            </div>
+            {confirmReset ? (
+              <div className="flex items-center gap-2">
+                <span className="flex-1 text-sm">确定清空全部进度？</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    setConfirmReset(false);
+                  }}
+                  className="rounded-lg bg-[var(--red)] px-4 py-2 font-medium text-white"
+                >
+                  清空
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="rounded-lg bg-[var(--surface2)] px-4 py-2 font-medium"
+                >
+                  取消
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="text-sm text-[var(--dim)] underline"
+              >
+                重置学习进度
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
