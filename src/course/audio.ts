@@ -1,12 +1,13 @@
 // 预生成香港粤语音频（静态版数据层）。
-// 171 条录音用 Microsoft Edge TTS 香港粤语语音 zh-HK-HiuGaaiNeural 预生成
+// 174 条录音用 Microsoft Edge TTS 香港粤语语音 zh-HK-HiuGaaiNeural 预生成
 // （语速 -10%，合成文本与卡片汉字逐条一致），以 base64 数据形式打包在
 // assets/audio-data-*.js 分片里，由 index.html 以普通 <script> 加载后
 // 挂到 window.__JYUTPING_AUDIO__。播放时解码为 Blob 走 objectURL。
 // 这样整个仓库只有文本文件，纯文本推送后 GitHub Pages 开箱就能发音，
 // 不依赖设备端 speechSynthesis（无粤语语音包时会回退普通话）。
+// 其中 o5（我，香港口语懶音读法）由 ngo5 同一条录音剪掉 ng 声母得到。
 // 重新生成见 README「音频数据」与 scripts/generate-audio.py。
-export const AUDIO_VERSION = 2;
+export const AUDIO_VERSION = 3;
 
 declare global {
   interface Window {

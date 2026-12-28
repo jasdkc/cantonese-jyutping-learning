@@ -304,7 +304,7 @@ export function ToneChart() {
                 {playingId === item.id && <EqBars />}
               </div>
               <div className="mt-0.5 text-xs text-[var(--dim)]">
-                {t.name} · {t.contour}
+                {t.name} · {t.contour} · {item.gloss}
               </div>
               <div className="mt-1 text-xs leading-relaxed text-[var(--dim)]">{t.tip}</div>
             </button>
@@ -344,6 +344,9 @@ export function InitialsTable() {
                     <span className="shrink-0">
                       <span className="text-xl font-semibold">{item.hanzi}</span>{" "}
                       <Jp jp={item.jp} className="font-bold" />
+                      <span className="block max-w-[7rem] text-xs leading-snug text-[var(--dim)]">
+                        {item.gloss}
+                      </span>
                     </span>
                   )}
                   <span className="min-w-0 flex-1 text-sm leading-snug text-[var(--dim)]">{r.tip}</span>
@@ -368,9 +371,9 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
     <div className="space-y-4">
       {groups.map((g) => (
         <div key={g.nucleus} className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3">
-          <h4 className="font-semibold">{g.label}</h4>
+          <h4 className="font-semibold">{g.label}（{g.finals.length} 个）</h4>
           <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{g.tip}</p>
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {g.finals.map((f) => {
               const item = f.exampleId ? ITEM_BY_ID[f.exampleId] : undefined;
               return (
@@ -390,9 +393,14 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
                     {f.final}
                   </span>
                   {item && (
-                    <span className="block text-sm">
-                      {item.hanzi} <Jp jp={item.jp} className="text-xs font-bold" />
-                    </span>
+                    <>
+                      <span className="block text-base">
+                        {item.hanzi} <Jp jp={item.jp} className="text-sm font-bold" />
+                      </span>
+                      <span className="block text-xs leading-snug text-[var(--dim)]">
+                        {item.gloss}
+                      </span>
+                    </>
                   )}
                 </button>
               );
@@ -401,7 +409,7 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
         </div>
       ))}
       <p className="text-xs leading-relaxed text-[var(--dim)]">
-        边缘韵母 eu、em、ep、et、en、um、up、oet 只出现在拟声词、借词或极少数口语字里，日常拼读基本遇不到，这里不列例字。
+        本表共 53 个韵母（含 m、ng 两个鼻音自成音节），是日常拼读会遇到的全部韵母，每个都有例字可点听。
       </p>
     </div>
   );

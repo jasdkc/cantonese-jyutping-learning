@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { LESSONS, type Block, type Lesson } from "./course/lessons";
-import { ALL_ITEMS, ITEM_BY_ID } from "./course/items";
+import { ALL_ITEMS, FINAL_GROUPS, INITIAL_ROWS, ITEM_BY_ID } from "./course/items";
 import {
   FinalsTable,
   HeroSyllable,
@@ -106,6 +106,9 @@ function lessonAudioIds(lesson: Lesson): string[] {
     if (b.type === "tips") b.items.forEach((t) => t.itemIds?.forEach(add));
     if (b.type === "tones")
       ["si1", "si2", "si3", "si4", "si5", "si6"].forEach(add);
+    if (b.type === "initials") INITIAL_ROWS.forEach((r) => add(r.exampleId));
+    if (b.type === "finals")
+      FINAL_GROUPS.forEach((g) => g.finals.forEach((f) => add(f.exampleId)));
   }
   // 词的逐音节音频也缓存
   for (const id of [...ids]) {

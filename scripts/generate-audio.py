@@ -31,6 +31,10 @@ INDEX_HTML = ROOT / "index.html"
 SHARD_TARGET_BYTES = 300_000  # 每分片约 300KB 文本
 VOICE = "zh-HK-HiuGaaiNeural"
 RATE = "-10%"
+# o5（我，香港口语懶音读法）无法直接合成：合成「我」只会得到标准音 ngo5。
+# 懶音的本质就是 ng- 声母脱落，所以 o5 由 ngo5 同一条录音剪掉 ng 鼻音段
+# （裁剪后 ngo5 的前 0.145s）得到，元音与 5 调音高保持不变。
+DERIVED = {"o5": ("ngo5", 0.145)}
 
 
 def load_manifest() -> dict:
@@ -145,9 +149,27 @@ def main() -> None:
             raise SystemExit(f"清单里没有这些 id：{unknown}")
         for n, item_id in enumerate(todo, start=1):
             out = mp3_dir / f"{item_id}.mp3"
-            synthesize(manifest[item_id], out)
-            if not args.no_trim:
-                trim_silence(out)
+            if item_id in DERIVED:
+                src_id, cut = DERIVED[item_id]
+                src = mp3_dir / f"{src_id}.mp3"
+                if not src.exists():
+                    synthesize(manifest[src_id], src)
+                    if not args.no_trim:
+                        trim_silence(src)
+                if not shutil.which("ffmpeg"):
+                    raise SystemExit("派生 o5 需要 ffmpeg")
+                result = subprocess.run(
+                    ["ffmpeg", "-y", "-v", "error", "-i", str(src),
+                     "-af", f"atrim=start={cut},asetpts=PTS-STARTPTS,"
+                            "afade=t=in:st=0:d=0.012,adelay=50:all=1",
+                     "-codec:a", "libmp3lame", "-q:a", "4", str(out)],
+                    capture_output=True, text=True)
+                if result.returncode != 0 or not out.exists():
+                    raise RuntimeError(f"派生 {item_id} 失败：{result.stderr[-300:]}")
+            else:
+                synthesize(manifest[item_id], out)
+                if not args.no_trim:
+                    trim_silence(out)
             print(f"[{n}/{len(todo)}] {item_id} {manifest[item_id]}")
 
     written = pack(mp3_dir, manifest)

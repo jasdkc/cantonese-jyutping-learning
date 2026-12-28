@@ -56,9 +56,15 @@ export const LESSONS: Lesson[] = [
         type: "text",
         title: "和普通话拼音最大的不同",
         body: [
-          "粤拼的字母不完全等于普通话拼音：j 读英语 yes 的 y，z/c 近普通话 z/c 但不卷舌，韵母里有 aa/a 长短对立，还有 -m、-p、-t、-k 这些普通话没有的韵尾。后面几课逐个拆掉这些坑。",
+          "粤拼的字母不完全等于普通话拼音：j 读英语 yes 的 y（英语对照），z/c 近普通话 z/c 但不卷舌（普通话对照），韵母里有 aa/a 长短对立，还有 -m、-p、-t、-k 这些普通话没有的韵尾。下面把刚提到的每个音都给例卡先听一遍，后面几课再逐个拆。",
           "学完这门课的目标：看到没见过的粤拼，也能自己拼出读音。",
         ],
+      },
+      {
+        type: "cards",
+        title: "上面提到的区别音，逐个点听",
+        itemIds: ["jaa5", "zaa1", "caa1", "gaai1", "gai1", "sam1", "sap6", "baat3", "luk6", "zau1"],
+        note: "依次是：j（也 jaa5）、z（渣 zaa1）、c（叉 caa1）、长 aa（街 gaai1）、短 a（雞 gai1）、-m 韵尾（心 sam1）、-p 韵尾（十 sap6）、-t 韵尾（八 baat3）、-k 韵尾（六 luk6），最后一张是前面廣州的州 zau1。",
       },
     ],
     quizPool: ["gwong2", "dung1", "caa4", "ze6", "maa5", "gong2", "oi3"],
@@ -101,8 +107,14 @@ export const LESSONS: Lesson[] = [
         itemIds: ["sik1", "sik3", "sik6"],
         note: "sik1 色（高）、sik3 錫（中）、sik6 食（低）——韵尾 -k 一收，声音立刻停住，这就是入声。",
       },
+      {
+        type: "cards",
+        title: "入声韵尾 -p / -t / -k，逐个点听",
+        itemIds: ["sap6", "baat3", "luk6"],
+        note: "十 sap6 收 -p（双唇闭合）、八 baat3 收 -t（舌尖抵齿龈）、六 luk6 收 -k（舌根抬起）。三个都是短促戛然而止，第 5 课细讲。",
+      },
     ],
-    quizPool: ["si1", "si2", "si3", "si4", "si5", "si6", "fu1", "fu2", "fu3", "fu4", "fu5", "fu6", "sik1", "sik3", "sik6"],
+    quizPool: ["si1", "si2", "si3", "si4", "si5", "si6", "fu1", "fu2", "fu3", "fu4", "fu5", "fu6", "sik1", "sik3", "sik6", "sap6", "baat3", "luk6"],
   },
   {
     id: "l3",
@@ -124,6 +136,17 @@ export const LESSONS: Lesson[] = [
             body: "这五对和普通话拼音一样：前一个不送气，后一个送气（喷一口气）。不要按英语 b/p 的浊/清去读。纸巾测试：把纸巾放在嘴前，读 paa3 怕，纸巾应该被气流吹动；读 baa1 巴，几乎不动。",
             itemIds: ["baa1", "paa3"],
           },
+        ],
+      },
+      {
+        type: "contrast",
+        title: "送气对立五对，成对点听：b/p、d/t、g/k、z/c、gw/kw",
+        pairs: [["bou2", "pou2"], ["dai2", "tai2"], ["gaa1", "kaa1"], ["zaa1", "caa1"], ["gwaa1", "kwaa1"]],
+        note: "左边不送气，右边送气，五对都在这里。自己读时用纸巾验一下。",
+      },
+      {
+        type: "tips",
+        items: [
           {
             title: "j 是英语 yes 的 y",
             body: "jaa5 也、jam2 飲——j 永远读 y 音，和普通话拼音 j 毫无关系。这是普通话背景者最常见的误读。",
@@ -146,20 +169,35 @@ export const LESSONS: Lesson[] = [
           },
           {
             title: "香港懶音：听力变体，不用学着说",
-            body: "香港口语常把 n 读成 l（nei5 你 → lei5）、ng- 声母脱落（ngo5 我 → o5）。教学和粤拼以标准音为准；听到懶音能对上号就行。",
-            itemIds: ["nei5", "ngo5"],
+            body: "香港口语常把 n 读成 l：你标准音 nei5，懶音读成 lei5（和李 lei5 同音，点第二张卡听）；ng- 声母也常脱落：我标准音 ngo5，懶音读成 o5（第四张卡）。教学和粤拼以标准音为准；听到懶音能对上号就行。",
+            itemIds: ["nei5", "lei5", "ngo5", "o5"],
           },
         ],
       },
       {
-        type: "contrast",
-        title: "送气对立，成对听",
-        pairs: [["bou2", "pou2"], ["dai2", "tai2"], ["gaa1", "kaa1"], ["zaa1", "caa1"], ["gwaa1", "kwaa1"]],
-        note: "左边不送气，右边送气。自己读时用纸巾验一下。",
+        type: "text",
+        title: "19 个声母 + 零声母，逐组点听",
+        body: ["下面按发音部位分组，每个声母一张例卡，全部点一遍再看全表。"],
+      },
+      { type: "cards", title: "唇音：b、p、m、f", itemIds: ["baa1", "paa3", "maa1", "faa1"] },
+      { type: "cards", title: "舌尖音：d、t、n、l", itemIds: ["daa2", "taa1", "naa5", "laa1"] },
+      { type: "cards", title: "舌根音：g、k、ng、h", itemIds: ["gaa1", "kaa1", "ngaa4", "haa1"] },
+      { type: "cards", title: "圆唇舌根音：gw、kw、w", itemIds: ["gwaa1", "kwaa1", "waa1"] },
+      { type: "cards", title: "舌叶音：z、c、s、j", itemIds: ["zaa1", "caa1", "saa1", "jaa5"] },
+      {
+        type: "cards",
+        title: "零声母与鼻音自成音节",
+        itemIds: ["oi3", "m4", "ng5"],
+        note: "愛 oi3 是零声母，直接以元音开头；唔 m4、五 ng5 是鼻音自己成一个音节，没有元音。",
+      },
+      {
+        type: "text",
+        title: "声母全表",
+        body: ["和速查区同一张表，每行例字都可点听，提示里写了和普通话/英语对照的区别。"],
       },
       { type: "initials" },
     ],
-    quizPool: ["baa1", "paa3", "maa1", "faa1", "daa2", "taa1", "naa5", "laa1", "gaa1", "kaa1", "ngaa4", "haa1", "gwaa1", "kwaa1", "waa1", "zaa1", "caa1", "saa1", "jaa5", "oi3", "ngo5", "bou2", "pou2", "dai2", "tai2"],
+    quizPool: ["baa1", "paa3", "maa1", "faa1", "daa2", "taa1", "naa5", "laa1", "gaa1", "kaa1", "ngaa4", "haa1", "gwaa1", "kwaa1", "waa1", "zaa1", "caa1", "saa1", "jaa5", "oi3", "ngo5", "bou2", "pou2", "dai2", "tai2", "nei5", "lei5", "o5", "m4", "ng5"],
   },
   {
     id: "l4",
@@ -183,8 +221,14 @@ export const LESSONS: Lesson[] = [
         type: "text",
         title: "核心元音",
         body: [
-          "aa/a 之外，i、u、e、o 都能在普通话或英语里找到近似音。真正要单独练的是三个：yu、oe、eo。",
+          "aa/a 之外，i、u、e、o 都能在普通话或英语里找到近似音（对照说法，不是粤语读音本身）。真正要单独练的是三个：yu、oe、eo。下面九个核心元音逐个给例卡：",
         ],
+      },
+      {
+        type: "cards",
+        title: "核心元音逐个点听：i、u、e、o、aa、a、yu、oe、eo",
+        itemIds: ["si1", "fu1", "se1", "ho2", "saa1", "sam1", "syu1", "goe3", "seoi2"],
+        note: "詩 si1（i）、夫 fu1（u）、些 se1（e）、可 ho2（o）、沙 saa1（长 aa）、心 sam1（短 a，带 -m 韵尾）、書 syu1（yu）、鋸 goe3（oe）、水 seoi2（eo 出现在 eoi 里）。",
       },
       {
         type: "tips",
@@ -205,20 +249,20 @@ export const LESSONS: Lesson[] = [
             itemIds: ["seoi2", "seon3", "ceot1"],
           },
           {
-            title: "复合韵母 ai/aai、au/aau、ei、oi、ou、iu、ui",
-            body: "规律：aa 开头的都是长音版。gai1 雞 vs gaai1 街、zau1 周 vs zaau1 嘲。ei（sei3 四）、oi（hoi1 開）、ou（hou2 好）、iu（siu1 消）、ui（fui1 灰）照字母滑读即可。",
-            itemIds: ["sei3", "hoi1", "hou2", "siu1", "fui1"],
+            title: "复合韵母九个：ai、aai、au、aau、ei、oi、ou、iu、ui",
+            body: "规律：aa 开头的都是长音版。九个逐个点下面的卡：ai（雞 gai1）、aai（街 gaai1）、au（周 zau1）、aau（嘲 zaau1）、ei（四 sei3）、oi（開 hoi1）、ou（好 hou2）、iu（消 siu1）、ui（灰 fui1），照字母滑读即可。",
+            itemIds: ["gai1", "gaai1", "zau1", "zaau1", "sei3", "hoi1", "hou2", "siu1", "fui1"],
           },
         ],
       },
       {
         type: "text",
-        title: "韵母全表（按元音分组）",
-        body: ["下面是香港语言学学会方案的常用韵母全表，速查区也有同一张表可搜索。点任意例字听读音。"],
+        title: "常用韵母全表（53 个，按元音分组）",
+        body: ["下面按香港语言学学会粤拼方案列日常拼读会遇到的 53 个韵母（含 m、ng 两个鼻音自成音节），每个韵母都有例字，点任意一格听读音。速查区也有同一张表可搜索。"],
       },
       { type: "finals" },
     ],
-    quizPool: ["gaai1", "gai1", "saam1", "sam1", "syu1", "goe3", "seoi2", "hoeng1", "sei3", "hoi1", "hou2", "siu1", "fui1", "se1", "ho2", "saa1", "syun1", "ceot1"],
+    quizPool: ["gaai1", "gai1", "saam1", "sam1", "syu1", "goe3", "seoi2", "hoeng1", "sei3", "hoi1", "hou2", "siu1", "fui1", "se1", "ho2", "saa1", "syun1", "ceot1", "zau1", "zaau1", "goek3", "seon3", "syut3"],
   },
   {
     id: "l5",
@@ -231,6 +275,12 @@ export const LESSONS: Lesson[] = [
         body: [
           "普通话只有 -n 和 -ng 两种鼻音韵尾，粤语多一个 -m。三种韵尾对应三个口腔位置，成组对比最清楚：",
         ],
+      },
+      {
+        type: "cards",
+        title: "六个韵尾逐个点听：-m、-n、-ng、-p、-t、-k",
+        itemIds: ["sam1", "san1", "saang1", "sap6", "sat1", "luk6"],
+        note: "心 sam1（-m）、新 san1（-n）、生 saang1（-ng）是鼻音韵尾；十 sap6（-p）、失 sat1（-t）、六 luk6（-k）是对应的入声韵尾，短促收住。",
       },
       {
         type: "cards",
@@ -254,8 +304,8 @@ export const LESSONS: Lesson[] = [
       {
         type: "contrast",
         title: "鼻音 vs 入声（同位置）",
-        pairs: [["sam1", "sap6"], ["baan1", "baat3"], ["lung4", "luk6"]],
-        note: "心 sam1 vs 十 sap6、班 baan1 vs 八 baat3、龍 lung4 vs 六 luk6。右边都是短促收住。",
+        pairs: [["sam1", "sap6"], ["san1", "sat1"], ["baan1", "baat3"], ["lung4", "luk6"]],
+        note: "心 sam1 vs 十 sap6（am/ap）、新 san1 vs 失 sat1（an/at）、班 baan1 vs 八 baat3（aan/aat）、龍 lung4 vs 六 luk6（ung/uk）。右边都是短促收住。",
       },
       {
         type: "cards",
@@ -264,7 +314,7 @@ export const LESSONS: Lesson[] = [
         note: "十 sap6、八 baat3、六 luk6——数字里就藏着三个入声韵尾。",
       },
     ],
-    quizPool: ["saam1", "saan1", "saang1", "sam1", "san1", "zang1", "sap6", "baat3", "luk6", "gam1", "gan1", "lung4", "baan1"],
+    quizPool: ["saam1", "saan1", "saang1", "sam1", "san1", "zang1", "sap6", "baat3", "luk6", "gam1", "gan1", "lung4", "baan1", "sat1"],
   },
   {
     id: "l6",
@@ -330,7 +380,7 @@ export const LESSONS: Lesson[] = [
     id: "l8",
     title: "常见误读总结",
     subtitle: "普通话 / 英语背景者自查清单",
-    goal: "逐条自查最容易读错的八个点，全部过关即结业。",
+    goal: "逐条自查最容易读错的九个点，全部过关即结业。",
     blocks: [
       {
         type: "tips",
@@ -362,8 +412,8 @@ export const LESSONS: Lesson[] = [
           },
           {
             title: "6. ng- 声母直接跳过",
-            body: "ngo5 我、ngaa4 牙：先哼鼻音再接元音。标准音有 ng，懶音脱落是别人的事。",
-            itemIds: ["ngo5", "ngaa4", "ng5"],
+            body: "ngo5 我、ngaa4 牙：先哼鼻音再接元音。标准音有 ng；香港口语懶音把 ngo5 读成 o5（第四张卡），听得懂即可，自己读要带 ng。",
+            itemIds: ["ngo5", "ngaa4", "ng5", "o5"],
           },
           {
             title: "7. gw/kw 丢掉圆唇 w",

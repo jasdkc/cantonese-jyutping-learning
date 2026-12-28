@@ -87,6 +87,8 @@ export const ITEMS: Item[] = [
   S("ng5", "五", "五（鼻音自成音节）"),
   S("m4", "唔", "不（鼻音自成音节）"),
   S("nei5", "你", "你"),
+  S("lei5", "李", "姓氏李；与懶音读法的「你」同音"),
+  S("o5", "我", "我（香港口语懶音读法，标准音 ngo5）"),
 
   // —— 送气 / 不送气对立 ——
   S("bou2", "寶", "宝贝"),
@@ -148,6 +150,7 @@ export const ITEMS: Item[] = [
   S("zang1", "增", "增加"),
   S("zap1", "汁", "果汁"),
   S("zat6", "侄", "侄子"),
+  S("sat1", "失", "失去"),
   S("zak1", "則", "则"),
 
   // —— aa 组（长 aa）——
@@ -318,7 +321,7 @@ export const INITIAL_ROWS: InitialRow[] = [
   { initial: "l", label: "l", exampleId: "laa1", group: "舌尖音", tip: "同普通话 l。" },
   { initial: "g", label: "g", exampleId: "gaa1", group: "舌根音", tip: "不送气，近普通话拼音 g。" },
   { initial: "k", label: "k", exampleId: "kaa1", group: "舌根音", tip: "送气，近普通话拼音 k。" },
-  { initial: "ng", label: "ng", exampleId: "ngaa4", group: "舌根音", tip: "普通话没有的声母：先发「嗯」的尾音，再接元音。如 ngo5 我。懶音常脱落读成 o5，听得懂即可。" },
+  { initial: "ng", label: "ng", exampleId: "ngaa4", group: "舌根音", tip: "普通话没有的声母：先发「嗯」的尾音，再接元音。香港口语懶音常把 ng- 脱落，听得懂即可，标准音要带 ng（对照卡见第 3 课）。" },
   { initial: "h", label: "h", exampleId: "haa1", group: "舌根音", tip: "比普通话 h 更靠后、更轻，近英语 h。" },
   { initial: "gw", label: "gw", exampleId: "gwaa1", group: "圆唇舌根音", tip: "g 的同时圆唇，近普通话「瓜」gua 的开头，但 w 更明显。" },
   { initial: "kw", label: "kw", exampleId: "kwaa1", group: "圆唇舌根音", tip: "k 的同时圆唇，送气版 gw。" },
@@ -327,7 +330,7 @@ export const INITIAL_ROWS: InitialRow[] = [
   { initial: "c", label: "c", exampleId: "caa1", group: "舌叶音", tip: "送气，近普通话拼音 c。不是英语 k 音。" },
   { initial: "s", label: "s", exampleId: "saa1", group: "舌叶音", tip: "近普通话 s，不要卷舌成 sh。" },
   { initial: "j", label: "j", exampleId: "jaa5", group: "舌叶音", tip: "是英语 yes 的 y 音！不是普通话拼音 j。" },
-  { initial: "", label: "零声母", exampleId: "oi3", group: "零声母", tip: "直接以元音开头，粤拼不写任何字母。如 oi3 愛、on1 安。" },
+  { initial: "", label: "零声母", exampleId: "oi3", group: "零声母", tip: "直接以元音开头，粤拼不写任何字母，例字就是右边的愛。" },
 ];
 
 // —— 韵母表（按韵腹分组，香港语言学学会方案）——
@@ -363,7 +366,7 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "a", label: "a 组（短 a）",
-    tip: "a 是短促的央元音，近英语 about 的 a。a 从不单独出现，总是带韵尾。",
+    tip: "a 是短促的央元音，近英语 about 的 a（英语对照）。日常字里的短 a 都带韵尾，下面八个韵母逐个点听。",
     finals: [
       { final: "ai", exampleId: "gai1" },
       { final: "au", exampleId: "zau1" },
