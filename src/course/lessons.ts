@@ -9,6 +9,8 @@ export type Block =
   | { type: "tones" }
   | { type: "initials" }
   | { type: "finals"; nuclei?: string[] }
+  | { type: "finalCards"; title?: string; finals: string[]; note?: string }
+  | { type: "lazy"; groupIds?: string[] }
   | { type: "words"; title?: string; itemIds: string[]; note?: string }
   | { type: "lines"; itemIds: string[] }
   | { type: "tips"; items: { title: string; body: string; itemIds?: string[] }[] };
@@ -169,11 +171,11 @@ export const LESSONS: Lesson[] = [
           },
           {
             title: "香港懶音：听力变体，不用学着说",
-            body: "香港口语常把 n 读成 l：你标准音 nei5，懶音读成 lei5（和李 lei5 同音，点第二张卡听）；ng- 声母也常脱落：我标准音 ngo5，懶音读成 o5（第四张卡）。教学和粤拼以标准音为准；听到懶音能对上号就行。",
-            itemIds: ["nei5", "lei5", "ngo5", "o5"],
+            body: "香港口语有四种常见懶音：n 读成 l、ng- 声母脱落、gw/kw 圆唇脱落、自成音节 ng 读成 m。教学和粤拼以标准音为准；下面每组做成标准音 vs 懶音对照卡，左右两边分别点听，或点「对比播放」依次听两遍，听清区别即可，不用学着说。",
           },
         ],
       },
+      { type: "lazy" },
       {
         type: "text",
         title: "19 个声母 + 零声母，逐组点听",
@@ -197,7 +199,7 @@ export const LESSONS: Lesson[] = [
       },
       { type: "initials" },
     ],
-    quizPool: ["baa1", "paa3", "maa1", "faa1", "daa2", "taa1", "naa5", "laa1", "gaa1", "kaa1", "ngaa4", "haa1", "gwaa1", "kwaa1", "waa1", "zaa1", "caa1", "saa1", "jaa5", "oi3", "ngo5", "bou2", "pou2", "dai2", "tai2", "nei5", "lei5", "o5", "m4", "ng5"],
+    quizPool: ["baa1", "paa3", "maa1", "faa1", "daa2", "taa1", "naa5", "laa1", "gaa1", "kaa1", "ngaa4", "haa1", "gwaa1", "kwaa1", "waa1", "zaa1", "caa1", "saa1", "jaa5", "oi3", "ngo5", "bou2", "pou2", "dai2", "tai2", "nei5", "lei5", "m4", "ng5"],
   },
   {
     id: "l4",
@@ -225,10 +227,10 @@ export const LESSONS: Lesson[] = [
         ],
       },
       {
-        type: "cards",
-        title: "核心元音逐个点听：i、u、e、o、aa、a、yu、oe、eo",
-        itemIds: ["si1", "fu1", "se1", "ho2", "saa1", "sam1", "syu1", "goe3", "seoi2"],
-        note: "詩 si1（i）、夫 fu1（u）、些 se1（e）、可 ho2（o）、沙 saa1（长 aa）、心 sam1（短 a，带 -m 韵尾）、書 syu1（yu）、鋸 goe3（oe）、水 seoi2（eo 出现在 eoi 里）。",
+        type: "finalCards",
+        title: "核心元音逐个点听：i、u、e、o、aa、a、yu、oe、eo（上区听韵母本身，下区听例字整字）",
+        finals: ["i", "u", "e", "o", "aa", "a", "yu", "oe", "eoi"],
+        note: "每张卡上半区只播韵母单独音（带例字声调），不用自己从整字里拆；下半区是例字整字。a 的例字是弱读的「十」a6，eo 出现在 eoi（水 seoi2）里。",
       },
       {
         type: "tips",
@@ -250,21 +252,26 @@ export const LESSONS: Lesson[] = [
           },
           {
             title: "复合韵母九个：ai、aai、au、aau、ei、oi、ou、iu、ui",
-            body: "规律：aa 开头的都是长音版。九个逐个点下面的卡：ai（雞 gai1）、aai（街 gaai1）、au（周 zau1）、aau（嘲 zaau1）、ei（四 sei3）、oi（開 hoi1）、ou（好 hou2）、iu（消 siu1）、ui（灰 fui1），照字母滑读即可。",
-            itemIds: ["gai1", "gaai1", "zau1", "zaau1", "sei3", "hoi1", "hou2", "siu1", "fui1"],
+            body: "规律：aa 开头的都是长音版。九个都在下面一组韵母卡里，上区听韵母本身、下区听例字，照字母滑读即可。",
           },
         ],
       },
       {
-        type: "cards",
+        type: "finalCards",
+        title: "复合韵母九个：ai、aai、au、aau、ei、oi、ou、iu、ui",
+        finals: ["ai", "aai", "au", "aau", "ei", "oi", "ou", "iu", "ui"],
+        note: "上区听韵母单独音，下区听例字整字（雞 gai1、街 gaai1、周 zau1、嘲 zaau1、四 sei3、開 hoi1、好 hou2、消 siu1、灰 fui1）。",
+      },
+      {
+        type: "finalCards",
         title: "口语/边缘韵母六个：eu、em、ep、et、oet、a",
-        itemIds: ["deu6", "lem2", "gep6", "pet6", "oet6", "a6"],
-        note: "掉 deu6、舔 lem2、夾 gep6 是口语读法（读书音是另一个读法）；坺 pet6 是量词（一坺泥）；oet6 是打嗝的拟声，没有固定汉字；a6 是四十四中间「十」的弱读。这六个音日常语音合成读不出，音频由合成器按粤拼直接生成，声音和其它卡不同，读音以粤拼为准。",
+        finals: ["eu", "em", "ep", "et", "oet", "a"],
+        note: "掉 deu6、舔 lem2、夾 gep6 是口语读法（读书音是另一个读法）；坺 pet6 是量词（一坺泥）；oet6 是打嗝的拟声，没有固定汉字；a6 是四十四中间「十」的弱读。这六个音香港合成语音读不出：掉用真人录音，舔、夾、坺、oet6、a6 由同一香港语音的音段拼接，卡片上注明音源。",
       },
       {
         type: "text",
         title: "韵母全表（官方 58 个口径，按元音分组）",
-        body: ["香港语言学学会粤拼方案 1993 年原有 56 个韵母，2018 年新增 a 与 oet，共 58 个。其中 en 只有韵母格、没有例字音节；m、ng 是鼻音自成音节，官方单列。下面把有例字的 57 个韵母加 m、ng 共 59 格逐个给例字，点任意一格听读音。en、um、up 没有对应音节，不列卡。速查区也有同一张表可搜索。"],
+        body: ["香港语言学学会粤拼方案 1993 年原有 56 个韵母，2018 年新增 a 与 oet，共 58 个。其中 en 只有韵母格、没有例字音节；m、ng 是鼻音自成音节，官方单列。下面把有例字的 57 个韵母加 m、ng 共 59 格逐个给例字：每格上半区听韵母单独音，下半区听例字整字。en、um、up 没有对应音节，不列卡。速查区也有同一张表可搜索。"],
       },
       { type: "finals" },
     ],
@@ -283,10 +290,10 @@ export const LESSONS: Lesson[] = [
         ],
       },
       {
-        type: "cards",
-        title: "六个韵尾逐个点听：-m、-n、-ng、-p、-t、-k",
-        itemIds: ["sam1", "san1", "saang1", "sap6", "sat1", "luk6"],
-        note: "心 sam1（-m）、新 san1（-n）、生 saang1（-ng）是鼻音韵尾；十 sap6（-p）、失 sat1（-t）、六 luk6（-k）是对应的入声韵尾，短促收住。",
+        type: "finalCards",
+        title: "六个韵尾逐个点听：-m、-n、-ng、-p、-t、-k（上区听韵母本身，下区听例字）",
+        finals: ["am", "an", "aang", "ap", "at", "uk"],
+        note: "心 sam1（am）、新 san1（an）、生 saang1（aang）是鼻音韵尾；十 sap6（ap）、失 sat1（at）、六 luk6（uk）是对应的入声韵尾，短促收住。",
       },
       {
         type: "cards",
@@ -418,12 +425,12 @@ export const LESSONS: Lesson[] = [
           },
           {
             title: "6. ng- 声母直接跳过",
-            body: "ngo5 我、ngaa4 牙：先哼鼻音再接元音。标准音有 ng；香港口语懶音把 ngo5 读成 o5（第四张卡），听得懂即可，自己读要带 ng。",
-            itemIds: ["ngo5", "ngaa4", "ng5", "o5"],
+            body: "ngo5 我、ngaa4 牙：先哼鼻音再接元音。标准音有 ng；香港口语懶音把 ng- 脱落（ngo5 读成 o5），对照卡在本课下方，听得懂即可，自己读要带 ng。",
+            itemIds: ["ngo5", "ngaa4", "ng5"],
           },
           {
             title: "7. gw/kw 丢掉圆唇 w",
-            body: "gwong2 廣、gwaa1 瓜：g 的同时圆唇，w 要听得见。",
+            body: "gwong2 廣、gwaa1 瓜：g 的同时圆唇，w 要听得见。香港懶音常把圆唇丢掉（廣读成 gong2），对照卡在本课下方。",
             itemIds: ["gwong2", "gwaa1", "kwaa1"],
           },
           {
@@ -438,6 +445,12 @@ export const LESSONS: Lesson[] = [
           },
         ],
       },
+      {
+        type: "text",
+        title: "懶音对照复查（第 6、7 条）",
+        body: ["左边标准音、右边香港懶音，点「对比播放」依次听两遍，确认能听出 ng- 脱落与 gw/kw 圆唇脱落。"],
+      },
+      { type: "lazy", groupIds: ["ng-drop", "gw-kw"] },
       {
         type: "text",
         title: "结业标准",

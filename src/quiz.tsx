@@ -528,7 +528,7 @@ export function Challenge() {
   const start = () => {
     const seen = new Set(itemState.keys());
     const fresh = shuffle(
-      Object.values(ITEM_BY_ID).filter((i) => !seen.has(i.id) && i.kind !== "line"),
+      Object.values(ITEM_BY_ID).filter((i) => !seen.has(i.id) && i.kind !== "line" && !i.lazyOnly),
     );
     const lines = shuffle(Object.values(ITEM_BY_ID).filter((i) => i.kind === "line" && !seen.has(i.id)));
     const cards = [...shuffle(reviewQueue), ...fresh, ...lines].slice(0, 15);

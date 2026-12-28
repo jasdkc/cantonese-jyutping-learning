@@ -37,6 +37,8 @@ function clearStaleAudioCache() {
 
 interface PlayerCtx {
   play: (itemId: string) => void;
+  /** 依次播放多条（懶音对比播放：标准音 -> 懶音），手动点播会取消队列 */
+  playSequence: (itemIds: string[]) => void;
   playingId: string | null;
   slow: boolean;
   toggleSlow: () => void;
@@ -57,6 +59,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const cacheRef = useRef(new Map<string, string>()); // itemId -> objectURL
   const retryRef = useRef<string | null>(null);
   const preloadGenRef = useRef(0);
+  const queueRef = useRef<string[]>([]);
+  const queueTimer = useRef<number | undefined>(undefined);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
   const slowRef = useRef(false);
@@ -85,7 +89,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     return url;
   }, []);
 
-  const play = useCallback(
+  const playInternal = useCallback(
     (itemId: string) => {
       const audio = audioRef.current;
       const url = ensureUrl(itemId);
@@ -120,6 +124,26 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       });
     },
     [ensureUrl, showToast],
+  );
+
+  const play = useCallback(
+    (itemId: string) => {
+      queueRef.current = [];
+      window.clearTimeout(queueTimer.current);
+      playInternal(itemId);
+    },
+    [playInternal],
+  );
+
+  const playSequence = useCallback(
+    (itemIds: string[]) => {
+      const [first, ...rest] = itemIds;
+      if (!first) return;
+      queueRef.current = rest;
+      window.clearTimeout(queueTimer.current);
+      playInternal(first);
+    },
+    [playInternal],
   );
 
   const preload = useCallback(
@@ -159,7 +183,14 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    const onEnded = () => setPlayingId(null);
+    const onEnded = () => {
+      const next = queueRef.current.shift();
+      if (next) {
+        queueTimer.current = window.setTimeout(() => playInternal(next), 420);
+      } else {
+        setPlayingId(null);
+      }
+    };
     const onError = () => {
       // src 加载错误：若还没重试过，重新解码重试
       const id = playingId;
@@ -183,10 +214,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
-  }, [playingId, ensureUrl, showToast]);
+  }, [playingId, ensureUrl, showToast, playInternal]);
 
   return (
-    <Ctx.Provider value={{ play, playingId, slow, toggleSlow, preload, cacheProgress }}>
+    <Ctx.Provider value={{ play, playSequence, playingId, slow, toggleSlow, preload, cacheProgress }}>
       {children}
       <audio ref={audioRef} preload="auto" className="hidden" />
       {toast && (

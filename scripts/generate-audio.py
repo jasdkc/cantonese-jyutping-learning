@@ -1,21 +1,34 @@
 #!/usr/bin/env python3
-"""重新生成全部粤语录音，并打包成 assets/audio-data-*.js 数据分片。
+"""重新生成粤语录音，并打包成 assets/audio-data-*.js 数据分片。
 
 录音是预生成数据，不走设备端 speechSynthesis（无粤语语音包时会回退普通话）。
-合成引擎：Microsoft Edge TTS，香港粤语具名语音 zh-HK-HiuGaaiNeural，语速 -10%。
-例外：6 条口语/边缘韵母（deu6、lem2、gep6、pet6、oet6、a6）香港语音读不出其
-口语读法，改用 espeak-ng 的 yue-Latn-jyutping 语音按粤拼直接合成（清单里这 6 条
-的值就是粤拼输入），需本机装有 espeak-ng 与 ffmpeg；卡片上标注「合成音源不同」。
+主体合成引擎：Microsoft Edge TTS，香港粤语具名语音 zh-HK-HiuGaaiNeural，语速 -10%。
+
+以下条目无法用该引擎直接合成，mp3 已随仓库以 base64 分片提交；全量重生成时
+脚本会保留 audio-raw/ 里已有的这些 mp3（缺失则报错说明，不会用错音冒充）：
+- deu6 掉：真人录音（Lingua Libre 录音者 Justinrleung，CC BY-SA 4.0，
+  文件 LL-Q9186 (yue)-Justinrleung-掉.wav，裁剪 + 响度归一化）。
+- lem2 舔 / gep6 夾 / pet6 坺 / oet6 / a6：同一 HiuGaai 语音的音段拼接
+  （ɛ 元音取自謝 ze6 / 寫 se2，声母与韵尾取自同语音例字；oet6 为 œ 降调）。
+  Edge 三个香港语音词组语境实测仍读读书音（掉 diu6、舔 tim2、夾 gaap3），
+  SSML 注音被服务端拒绝，故不用合成整字。卡片标注「音段拼接」。
+- final-<韵母> 59 条韵母单独音：从例字整字录音切出韵母段（元音起始点切分，
+  头部短淡入，保留声调与韵尾）；eu 从 deu6 真人录音切，em/ep/et 从拼接版
+  整字切，a/oet/m/ng 整段即韵母。
+- m5 五（懶音）：由 m4 唔分段变调派生（音高改上升）。
+
+懶音派生（脚本自动处理）：o5 由 ngo5 切掉 ng 声母，aa4 由 ngaa4、au4 由
+ngau4 同理切掉 ng 声母——懶音的本质就是声母脱落。
 
 用法：
     pip install edge-tts          # 一次性安装合成工具（需联网）
-    python3 scripts/generate-audio.py              # 全量重生成 + 打包
+    python3 scripts/generate-audio.py              # 重生成可合成条目 + 打包
     python3 scripts/generate-audio.py --only si1 gwong2   # 只重录指定条目后打包
     python3 scripts/generate-audio.py --pack-only audio-raw  # 不合成，只把已有 mp3 打包
 
-条目清单在 scripts/audio-manifest.json（id -> 合成文本/汉字），与
-src/course/items.ts 的登记一一对应；加词时两边都要加。
-中间产物 mp3 放在 audio-raw/（已 gitignore，不入库）；入库的只有打包后的
+条目清单在 scripts/audio-manifest.json（id -> 合成文本/来源说明），与
+src/course/items.ts 的登记及 59 条韵母单独音一一对应；加词时两边都要加。
+中间产物 mp3 放在 audio-raw/（不入库）；入库的只有打包后的
 base64 文本分片 assets/audio-data-*.js，脚本会自动更新 index.html 里的分片引用。
 装有 ffmpeg 时会自动裁掉首尾静音（--no-trim 可关）。
 """
@@ -37,9 +50,9 @@ RATE = "-10%"
 # o5（我，香港口语懶音读法）无法直接合成：合成「我」只会得到标准音 ngo5。
 # 懶音的本质就是 ng- 声母脱落，所以 o5 由 ngo5 同一条录音剪掉 ng 鼻音段
 # （裁剪后 ngo5 的前 0.145s）得到，元音与 5 调音高保持不变。
-DERIVED = {"o5": ("ngo5", 0.145)}
-# 口语/边缘韵母：espeak-ng 按粤拼合成（Edge 香港语音读不出，见上）
-ESPEAK_IDS = {"deu6", "lem2", "gep6", "pet6", "oet6", "a6"}
+DERIVED = {"o5": ("ngo5", 0.145), "aa4": ("ngaa4", 0.09), "au4": ("ngau4", 0.09)}
+# 无法直接合成、mp3 随仓库提交的条目（真人录音/音段拼接/韵母切分/变调派生，见上）
+SPECIAL_IDS = {"deu6", "lem2", "gep6", "pet6", "oet6", "a6", "m5"}
 
 
 def load_manifest() -> dict:
@@ -58,30 +71,6 @@ def synthesize(text: str, out: Path) -> None:
             f"合成失败（{text}）：{result.stderr.strip()[-500:]}\n"
             "请确认已 pip install edge-tts 且网络可达微软语音服务。"
         )
-
-
-def synthesize_espeak(jyutping: str, out: Path) -> None:
-    """espeak-ng yue-Latn-jyutping 按粤拼合成，响度对齐其余录音后转 mp3。"""
-    if not shutil.which("espeak-ng") or not shutil.which("ffmpeg"):
-        raise SystemExit("合成边缘韵母需要 espeak-ng 与 ffmpeg")
-    wav = out.with_suffix(".espeak.wav")
-    result = subprocess.run(
-        ["espeak-ng", "-v", "yue-Latn-jyutping", "-s", "115",
-         "-w", str(wav), jyutping],
-        capture_output=True, text=True)
-    if result.returncode != 0 or not wav.exists():
-        raise RuntimeError(f"espeak-ng 合成失败（{jyutping}）：{result.stderr.strip()[-300:]}")
-    result = subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-i", str(wav),
-         "-af", "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,"
-                "areverse,"
-                "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,"
-                "areverse,loudnorm=I=-21:TP=-2",
-         "-ar", "24000", "-codec:a", "libmp3lame", "-b:a", "64k", str(out)],
-        capture_output=True, text=True)
-    wav.unlink(missing_ok=True)
-    if result.returncode != 0 or not out.exists() or out.stat().st_size == 0:
-        raise RuntimeError(f"espeak 音频转换失败（{jyutping}）：{result.stderr.strip()[-300:]}")
 
 
 def trim_silence(path: Path) -> None:
@@ -195,8 +184,12 @@ def main() -> None:
                     capture_output=True, text=True)
                 if result.returncode != 0 or not out.exists():
                     raise RuntimeError(f"派生 {item_id} 失败：{result.stderr[-300:]}")
-            elif item_id in ESPEAK_IDS:
-                synthesize_espeak(manifest[item_id], out)
+            elif item_id in SPECIAL_IDS or item_id.startswith("final-"):
+                if not out.exists() or out.stat().st_size == 0:
+                    raise SystemExit(
+                        f"{item_id} 是真人录音/音段拼接/韵母切分条目，无法直接合成；"
+                        "请保留仓库已提交的音频数据，或把 mp3 放到 audio-raw/ 后重试。"
+                        "来源说明见脚本顶部与 README。")
             else:
                 synthesize(manifest[item_id], out)
                 if not args.no_trim:

@@ -17,8 +17,10 @@ export interface Item {
   speak?: string;
   /** 歌词句出处 */
   song?: string;
-  /** 音频由 espeak-ng 按粤拼合成（口语/边缘韵母，香港语音读不出），卡片上注明音源不同 */
-  altVoice?: boolean;
+  /** 音源与其它卡不同时在卡片上注明（如真人录音、音段拼接） */
+  voiceNote?: string;
+  /** 懶音读法条目：只出现在懶音对照卡与搜索里，不进练习题池 */
+  lazyOnly?: boolean;
 }
 
 const S = (jp: string, hanzi: string, gloss: string): Item => ({
@@ -29,10 +31,16 @@ const S = (jp: string, hanzi: string, gloss: string): Item => ({
   kind: "syllable",
 });
 
-/** 口语/边缘韵母例字：音频由 espeak-ng 按粤拼合成，音源与其它卡不同 */
-const SE = (jp: string, hanzi: string, gloss: string): Item => ({
+/** 口语/边缘韵母例字：香港语音读不出其口语读法，音源单独注明 */
+const SE = (jp: string, hanzi: string, gloss: string, voiceNote: string): Item => ({
   ...S(jp, hanzi, gloss),
-  altVoice: true,
+  voiceNote,
+});
+
+/** 懶音读法条目（切分派生/变调派生，只作对照听力，不进题池） */
+const SL = (jp: string, hanzi: string, gloss: string): Item => ({
+  ...S(jp, hanzi, gloss),
+  lazyOnly: true,
 });
 
 const W = (hanzi: string, jp: string, gloss: string): Item => ({
@@ -96,7 +104,18 @@ export const ITEMS: Item[] = [
   S("m4", "唔", "不（鼻音自成音节）"),
   S("nei5", "你", "你"),
   S("lei5", "李", "姓氏李；与懶音读法的「你」同音"),
-  S("o5", "我", "我（香港口语懶音读法，标准音 ngo5）"),
+  SL("o5", "我", "我（香港口语懶音读法，标准音 ngo5）"),
+  // —— 懶音对照例字 ——
+  S("leoi5", "旅", "旅行；与懶音读法的「女」同音"),
+  S("naam4", "男", "男"),
+  S("laam4", "藍", "蓝色；与懶音读法的「男」同音"),
+  S("ngau4", "牛", "牛"),
+  SL("aa4", "牙", "牙（香港口语懶音读法，标准音 ngaa4）"),
+  SL("au4", "牛", "牛（香港口语懶音读法，标准音 ngau4）"),
+  S("gwok3", "國", "国家"),
+  S("gok3", "角", "角落；与懶音读法的「國」同音"),
+  S("gai3", "計", "计划；与懶音读法的「貴」同音"),
+  SL("m5", "五", "五（香港口语懶音读法，标准音 ng5）"),
 
   // —— 送气 / 不送气对立 ——
   S("bou2", "寶", "宝贝"),
@@ -142,6 +161,9 @@ export const ITEMS: Item[] = [
   S("hoeng1", "香", "香"),
 
   // —— o 组 ——
+  S("gon1", "干", "干（韵母 on 的例字）"),
+  S("got3", "葛", "葛（韵母 ot 的例字）"),
+  S("se2", "寫", "写"),
   S("ho2", "可", "可以"),
   S("hoi1", "開", "开"),
   S("hou2", "好", "好"),
@@ -230,14 +252,14 @@ export const ITEMS: Item[] = [
   S("gwai3", "貴", "贵"),
   S("ping4", "平", "平安的平"),
 
-  // —— 口语/边缘韵母（官方韵母表内，香港语音读不出其口语读法，
-  //    音频由 espeak-ng 按粤拼合成，卡片标注音源不同）——
-  SE("deu6", "掉", "掉落（口语读法）"),
-  SE("lem2", "舔", "舔（口语读法）"),
-  SE("gep6", "夾", "夹住（口语读法）"),
-  SE("pet6", "坺", "一坨（量词：一坺泥）"),
-  SE("oet6", "（打嗝声）", "拟声词：打嗝的声音，无固定汉字"),
-  SE("a6", "十", "弱读：四十四里「十」的读法"),
+  // —— 口语/边缘韵母（官方韵母表内，香港语音读不出其口语读法：
+  //    deu6 用真人录音，其余由同一香港语音的音段拼接，卡片注明音源）——
+  SE("deu6", "掉", "掉落（口语读法）", "真人录音"),
+  SE("lem2", "舔", "舔（口语读法）", "音段拼接"),
+  SE("gep6", "夾", "夹住（口语读法）", "音段拼接"),
+  SE("pet6", "坺", "一坨（量词：一坺泥）", "音段拼接"),
+  SE("oet6", "（打嗝声）", "拟声词：打嗝的声音，无固定汉字", "音段拼接"),
+  SE("a6", "十", "弱读：四十四里「十」的读法", "音段拼接"),
 
   // —— 日常词 ——
   W("你好", "nei5 hou2", "你好"),
@@ -284,7 +306,7 @@ export const ITEM_BY_ID: Record<string, Item> = Object.fromEntries(
   ALL_ITEMS.map((it) => [it.id, it]),
 );
 
-export const SYLLABLES = ALL_ITEMS.filter((i) => i.kind === "syllable");
+export const SYLLABLES = ALL_ITEMS.filter((i) => i.kind === "syllable" && !i.lazyOnly);
 export const WORDS = ALL_ITEMS.filter((i) => i.kind === "word");
 export const LINES = ALL_ITEMS.filter((i) => i.kind === "line");
 
@@ -334,14 +356,14 @@ export const INITIAL_ROWS: InitialRow[] = [
   { initial: "f", label: "f", exampleId: "faa1", group: "唇音", tip: "同普通话 f。" },
   { initial: "d", label: "d", exampleId: "daa2", group: "舌尖音", tip: "不送气，近普通话拼音 d。" },
   { initial: "t", label: "t", exampleId: "taa1", group: "舌尖音", tip: "送气，近普通话拼音 t。" },
-  { initial: "n", label: "n", exampleId: "naa5", group: "舌尖音", tip: "同普通话 n。香港懶音常把 n 读成 l，教学以 n 为准。" },
+  { initial: "n", label: "n", exampleId: "naa5", group: "舌尖音", tip: "同普通话 n。香港懶音常把 n 读成 l（你 nei5 读成 lei5），教学以 n 为准，对照卡见第 3 课。" },
   { initial: "l", label: "l", exampleId: "laa1", group: "舌尖音", tip: "同普通话 l。" },
   { initial: "g", label: "g", exampleId: "gaa1", group: "舌根音", tip: "不送气，近普通话拼音 g。" },
   { initial: "k", label: "k", exampleId: "kaa1", group: "舌根音", tip: "送气，近普通话拼音 k。" },
   { initial: "ng", label: "ng", exampleId: "ngaa4", group: "舌根音", tip: "普通话没有的声母：先发「嗯」的尾音，再接元音。香港口语懶音常把 ng- 脱落，听得懂即可，标准音要带 ng（对照卡见第 3 课）。" },
   { initial: "h", label: "h", exampleId: "haa1", group: "舌根音", tip: "比普通话 h 更靠后、更轻，近英语 h。" },
-  { initial: "gw", label: "gw", exampleId: "gwaa1", group: "圆唇舌根音", tip: "g 的同时圆唇，近普通话「瓜」gua 的开头，但 w 更明显。" },
-  { initial: "kw", label: "kw", exampleId: "kwaa1", group: "圆唇舌根音", tip: "k 的同时圆唇，送气版 gw。" },
+  { initial: "gw", label: "gw", exampleId: "gwaa1", group: "圆唇舌根音", tip: "g 的同时圆唇，近普通话「瓜」gua 的开头，但 w 更明显。香港懶音常把 gw 的圆唇丢掉（廣 gwong2 读成 gong2），对照卡见第 3 课。" },
+  { initial: "kw", label: "kw", exampleId: "kwaa1", group: "圆唇舌根音", tip: "k 的同时圆唇，送气版 gw。香港懶音常把 kw 的圆唇丢掉（誇 kwaa1 读成 kaa1），对照卡见第 3 课。" },
   { initial: "w", label: "w", exampleId: "waa1", group: "圆唇舌根音", tip: "同英语 w。" },
   { initial: "z", label: "z", exampleId: "zaa1", group: "舌叶音", tip: "不送气，近普通话拼音 z。粤语没有 zh/ch/sh，不要卷舌。" },
   { initial: "c", label: "c", exampleId: "caa1", group: "舌叶音", tip: "送气，近普通话拼音 c。不是英语 k 音。" },
@@ -437,7 +459,7 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "e", label: "e 组",
-    tip: "e 近英语 bed 的 e，嘴张得比普通话「欸」大。ei 里的 e 则收窄些。eu、em、ep、et 是口语韵母（掉、舔、夾、坺），读书音里是另一个读法；这四格音频由合成器按粤拼生成，音源不同。官方表里 en 只有格、没有例字音节，本表不列。",
+    tip: "e 近英语 bed 的 e，嘴张得比普通话「欸」大。ei 里的 e 则收窄些。eu、em、ep、et 是口语韵母（掉、舔、夾、坺），读书音里是另一个读法；掉是真人录音，舔、夾、坺由同一香港语音的音段拼接，卡片上注明。官方表里 en 只有格、没有例字音节，本表不列。",
     finals: [
       { final: "e", exampleId: "se1" },
       { final: "ei", exampleId: "sei3" },
@@ -451,7 +473,7 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "oe", label: "oe 组",
-    tip: "oe 是圆唇的 e：先摆 e 的舌位，再把嘴唇收圆。普通话和英语都没有，要单独练。oet 是 2018 年新增韵母，只见于打嗝等拟声词，音频由合成器按粤拼生成，音源不同。",
+    tip: "oe 是圆唇的 e：先摆 e 的舌位，再把嘴唇收圆。普通话和英语都没有，要单独练。oet 是 2018 年新增韵母，只见于打嗝等拟声词，音频由同一香港语音的音段拼接，卡片上注明。",
     finals: [
       { final: "oe", exampleId: "goe3" },
       { final: "oeng", exampleId: "goeng1" },
@@ -475,10 +497,10 @@ export const FINAL_GROUPS: FinalGroup[] = [
       { final: "o", exampleId: "ho2" },
       { final: "oi", exampleId: "hoi1" },
       { final: "ou", exampleId: "hou2" },
-      { final: "on", exampleId: "hon3" },
-      { final: "ong", exampleId: "hong1" },
-      { final: "ot", exampleId: "hot3" },
-      { final: "ok", exampleId: "hok6" },
+      { final: "on", exampleId: "gon1" },
+      { final: "ong", exampleId: "gong2" },
+      { final: "ot", exampleId: "got3" },
+      { final: "ok", exampleId: "gok3" },
     ],
   },
   {
@@ -511,3 +533,76 @@ export const TONES: ToneRow[] = [
   { tone: 5, name: "阳上", contour: "低升 23", points: [[0, 2], [1, 3]], exampleId: "si5", tip: "从低音缓缓升到中音，升幅比 2 调小。" },
   { tone: 6, name: "阳去", contour: "低平 22", points: [[0, 2], [1, 2]], exampleId: "si6", tip: "低音平调，比 3 调低一截。" },
 ];
+
+// —— 香港懶音对照（标准音 vs 懶音 A/B）——
+// 教学与粤拼以标准音为准；懶音是香港口语的听力变体，只需听懂。
+// 每对两边读音必须可区分：懶音侧或用同音字录音（李/旅/藍/講/角/卡），
+// 或由标准音切掉声母派生（o5/aa4/au4，懶音本质就是声母脱落），
+// 或由鼻音录音变调派生（m5）。逐对经 ASR/声学核对可区分。
+
+export interface LazyPair {
+  standardId: string;
+  lazyId: string;
+  /** 标准侧显示字（默认取条目汉字） */
+  standardText?: string;
+  /** 懶音侧显示字，如「你（同李）」 */
+  lazyText: string;
+  note: string;
+}
+
+export interface LazyGroup {
+  id: string;
+  title: string;
+  desc: string;
+  pairs: LazyPair[];
+}
+
+export const LAZY_GROUPS: LazyGroup[] = [
+  {
+    id: "n-l",
+    title: "n / l 不分",
+    desc: "香港口语常把 n- 读成 l-。你、女、男听起来像李、旅、藍，靠语境分。",
+    pairs: [
+      { standardId: "nei5", lazyId: "lei5", lazyText: "你（同李）", note: "你 nei5 → lei5" },
+      { standardId: "neoi5", lazyId: "leoi5", lazyText: "女（同旅）", note: "女 neoi5 → leoi5" },
+      { standardId: "naam4", lazyId: "laam4", lazyText: "男（同藍）", note: "男 naam4 → laam4" },
+    ],
+  },
+  {
+    id: "ng-drop",
+    title: "ng- 声母脱落",
+    desc: "ng- 开头的字，香港口语常把 ng 直接丢掉，以元音开头。我、牙、牛最常见。",
+    pairs: [
+      { standardId: "ngo5", lazyId: "o5", lazyText: "我", note: "我 ngo5 → o5" },
+      { standardId: "ngaa4", lazyId: "aa4", lazyText: "牙", note: "牙 ngaa4 → aa4" },
+      { standardId: "ngau4", lazyId: "au4", lazyText: "牛", note: "牛 ngau4 → au4" },
+    ],
+  },
+  {
+    id: "gw-kw",
+    title: "gw / kw 圆唇脱落",
+    desc: "gw、kw 的圆唇 w 常被丢掉，变成 g、k。廣听起来像講，國像角。",
+    pairs: [
+      { standardId: "gwong2", lazyId: "gong2", lazyText: "廣（同講）", note: "廣 gwong2 → gong2" },
+      { standardId: "gwok3", lazyId: "gok3", lazyText: "國（同角）", note: "國 gwok3 → gok3" },
+      { standardId: "kwaa1", lazyId: "kaa1", lazyText: "誇（同卡）", note: "誇 kwaa1 → kaa1" },
+    ],
+  },
+  {
+    id: "ng-m",
+    title: "自成音节 ng → m",
+    desc: "鼻音自成音节的五 ng5，香港口语常读成双唇的 m5，和唔 m4 只差声调。",
+    pairs: [
+      { standardId: "ng5", lazyId: "m5", lazyText: "五", note: "五 ng5 → m5" },
+    ],
+  },
+];
+
+/** 韵母 -> 例字条目 id（韵母单独音音频 id 为 `final-<韵母>`） */
+export const FINAL_EXAMPLE: Record<string, string> = Object.fromEntries(
+  FINAL_GROUPS.flatMap((g) =>
+    g.finals
+      .filter((f) => f.exampleId)
+      .map((f) => [f.final, f.exampleId as string]),
+  ),
+);

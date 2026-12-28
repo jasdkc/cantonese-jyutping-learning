@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { LESSONS, type Block, type Lesson } from "./course/lessons";
-import { ALL_ITEMS, FINAL_GROUPS, INITIAL_ROWS, ITEM_BY_ID } from "./course/items";
+import { ALL_ITEMS, FINAL_EXAMPLE, FINAL_GROUPS, INITIAL_ROWS, ITEM_BY_ID, LAZY_GROUPS } from "./course/items";
 import {
+  FinalCard,
   FinalsTable,
   HeroSyllable,
   InitialsTable,
   ItemCard,
   ItemCardById,
+  LazyContrast,
   LineCard,
   ToneChart,
   WordCard,
@@ -108,14 +110,32 @@ function lessonAudioIds(lesson: Lesson): string[] {
       ["si1", "si2", "si3", "si4", "si5", "si6"].forEach(add);
     if (b.type === "initials") INITIAL_ROWS.forEach((r) => add(r.exampleId));
     if (b.type === "finals")
-      FINAL_GROUPS.forEach((g) => g.finals.forEach((f) => add(f.exampleId)));
+      FINAL_GROUPS.forEach((g) =>
+        g.finals.forEach((f) => {
+          add(f.exampleId);
+          if (f.exampleId) add(`final-${f.final}`);
+        }),
+      );
+    if (b.type === "finalCards")
+      b.finals.forEach((f) => {
+        add(FINAL_EXAMPLE[f]);
+        add(`final-${f}`);
+      });
+    if (b.type === "lazy")
+      LAZY_GROUPS.filter((g) => !b.groupIds || b.groupIds.includes(g.id)).forEach(
+        (g) =>
+          g.pairs.forEach((pair) => {
+            add(pair.standardId);
+            add(pair.lazyId);
+          }),
+      );
   }
   // 词的逐音节音频也缓存
   for (const id of [...ids]) {
     const item = ITEM_BY_ID[id];
     if (item && item.kind !== "syllable") item.jp.split(" ").forEach(add);
   }
-  return [...ids].filter((id) => ITEM_BY_ID[id]);
+  return [...ids].filter((id) => ITEM_BY_ID[id] || id.startsWith("final-"));
 }
 
 function CourseView({
@@ -323,6 +343,22 @@ function BlockView({ block }: { block: Block }) {
       return <InitialsTable />;
     case "finals":
       return <FinalsTable nuclei={block.nuclei} />;
+    case "finalCards":
+      return (
+        <section>
+          {block.title && <h3 className="mb-2 font-bold">{block.title}</h3>}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {block.finals.map((f) => (
+              <FinalCard key={f} final={f} />
+            ))}
+          </div>
+          {block.note && (
+            <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{block.note}</p>
+          )}
+        </section>
+      );
+    case "lazy":
+      return <LazyContrast groupIds={block.groupIds} />;
     case "words":
       return (
         <section>
@@ -377,7 +413,7 @@ const TONE_POOL = [
   "si1", "si2", "si3", "si4", "si5", "si6",
   "fu1", "fu2", "fu3", "fu4", "fu5", "fu6",
 ];
-const ALL_POOL = ALL_ITEMS.filter((i) => i.kind !== "line").map((i) => i.id);
+const ALL_POOL = ALL_ITEMS.filter((i) => i.kind !== "line" && !i.lazyOnly).map((i) => i.id);
 
 function PracticeView() {
   const [mode, setMode] = useState<QuizMode | "challenge" | null>(null);
@@ -452,6 +488,20 @@ function ReferenceView() {
   const { reset } = useProgress();
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const { preload } = usePlayer();
+  useEffect(() => {
+    // 速查表点读跟手：预缓存韵母单独音 + 例字 + 懶音对照
+    preload([
+      ...Object.entries(FINAL_EXAMPLE).flatMap(([f, id]) => [`final-${f}`, id]),
+      ...LAZY_GROUPS.flatMap((g) =>
+        g.pairs.flatMap((pair) => [pair.standardId, pair.lazyId]),
+      ),
+    ]);
+  }, [preload]);
+
+  const exactFinal = FINAL_EXAMPLE[query.trim().toLowerCase()]
+    ? query.trim().toLowerCase()
+    : null;
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -470,14 +520,15 @@ function ReferenceView() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜粤拼 / 汉字 / 释义，如 gwong、廣、谢谢"
+          placeholder="搜粤拼 / 汉字 / 韵母 / 释义，如 gwong、廣、oeng"
           className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
         />
       </label>
 
       {query.trim() ? (
-        results.length ? (
+        exactFinal || results.length ? (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {exactFinal && <FinalCard final={exactFinal} />}
             {results.map((item) =>
               item.kind === "word" ? (
                 <div key={item.id} className="col-span-2 sm:col-span-1">
@@ -520,12 +571,22 @@ function ReferenceView() {
             ))}
           </div>
           <div className="mt-4">
-            {section === "initials" && <InitialsTable />}
+            {section === "initials" && (
+              <>
+                <InitialsTable />
+                <h3 className="mb-1 mt-6 text-lg font-bold">香港懶音对照</h3>
+                <p className="mb-3 text-sm leading-relaxed text-[var(--dim)]">
+                  左边标准音（教学以此为准），右边香港口语懶音（听懂即可），
+                  点「对比播放」依次听两遍。
+                </p>
+                <LazyContrast />
+              </>
+            )}
             {section === "finals" && <FinalsTable />}
             {section === "tones" && <ToneChart />}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
-            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；读音为预生成的香港粤语音频，标「合成音源不同」的六个口语/边缘韵母由合成器按粤拼生成。
+            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；读音为预生成的香港粤语音频，韵母单独音从例字录音切出。掉 deu6 为真人录音（Lingua Libre 录音者 Justinrleung，CC BY-SA 4.0）；舔、夾、坺、oet6、a6 由同一香港语音的音段拼接，卡片上注明。
           </p>
           <div className="mt-8 border-t border-[var(--border)] pt-4">
             <div className="mb-4">

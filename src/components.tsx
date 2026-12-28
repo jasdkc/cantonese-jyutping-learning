@@ -1,11 +1,14 @@
 import { useState } from "react";
 import {
+  FINAL_EXAMPLE,
   FINAL_GROUPS,
   INITIAL_ROWS,
   ITEM_BY_ID,
+  LAZY_GROUPS,
   TONES,
   parseSyllable,
   type Item,
+  type LazyPair,
 } from "./course/items";
 import { usePlayer } from "./player";
 import { useProgress } from "./state";
@@ -95,9 +98,9 @@ export function ItemCard({ item, big = false }: { item: Item; big?: boolean }) {
       </div>
       <div className="mt-0.5 text-sm text-[var(--dim)]">
         {item.gloss}
-        {item.altVoice && (
+        {item.voiceNote && (
           <span className="ml-1.5 rounded bg-[var(--surface2)] px-1.5 py-0.5 text-xs">
-            合成音源不同
+            {item.voiceNote}
           </span>
         )}
       </div>
@@ -368,9 +371,62 @@ export function InitialsTable() {
   );
 }
 
-/** 韵母全表（按韵腹分组） */
-export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
+/**
+ * 韵母卡：两个大点击区——上区只播韵母单独音（从例字录音切出的韵母段，
+ * 带例字声调），下区播例字整字。不用自己拆分推断韵母读音。
+ */
+export function FinalCard({ final }: { final: string }) {
   const { play, playingId } = usePlayer();
+  const exampleId = FINAL_EXAMPLE[final];
+  const item = exampleId ? ITEM_BY_ID[exampleId] : undefined;
+  const finalAudioId = `final-${final}`;
+  const tone = item ? parseSyllable(item.jp).tone : null;
+  return (
+    <div className="overflow-hidden rounded-lg border border-[var(--border)]">
+      <button
+        type="button"
+        aria-label={`听韵母 ${final} 单独音`}
+        onClick={() => play(finalAudioId)}
+        className={`flex w-full flex-col items-center px-2 py-2.5 ${
+          playingId === finalAudioId
+            ? "bg-[var(--accent-soft)]"
+            : "bg-[var(--green-soft)]"
+        }`}
+      >
+        <span className="jp text-2xl font-bold leading-none" style={{ color: "var(--c-final)" }}>
+          {final}
+        </span>
+        <span className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[var(--dim)]">
+          {playingId === finalAudioId ? <EqBars /> : "🔊"} 韵母单独音
+          {tone ? `（${tone} 调）` : ""}
+        </span>
+      </button>
+      {item && (
+        <button
+          type="button"
+          aria-label={`听例字 ${item.hanzi} ${item.jp} 整字读音`}
+          onClick={() => play(item.id)}
+          className={`flex w-full flex-col items-center border-t border-[var(--border)] px-2 py-2 ${
+            playingId === item.id ? "bg-[var(--accent-soft)]" : "bg-[var(--surface)]"
+          }`}
+        >
+          <span className="flex items-baseline gap-1.5 text-lg leading-snug">
+            <span className="font-semibold">{item.hanzi}</span>
+            <Jp jp={item.jp} className="text-base font-bold" />
+            {playingId === item.id ? <EqBars /> : <span className="text-xs">🔊</span>}
+          </span>
+          <span className="text-xs leading-snug text-[var(--dim)]">
+            例字整字 · {item.gloss}
+            {item.voiceNote && `（${item.voiceNote}）`}
+          </span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** 韵母全表（按韵腹分组），每格上区听韵母单独音、下区听例字整字 */
+export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
   const groups = nuclei
     ? FINAL_GROUPS.filter((g) => nuclei.includes(g.nucleus))
     : FINAL_GROUPS;
@@ -380,48 +436,90 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
         <div key={g.nucleus} className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3">
           <h4 className="font-semibold">{g.label}（{g.finals.length} 个）</h4>
           <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{g.tip}</p>
-          <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {g.finals.map((f) => {
-              const item = f.exampleId ? ITEM_BY_ID[f.exampleId] : undefined;
-              return (
-                <button
-                  key={f.final}
-                  type="button"
-                  disabled={!item}
-                  aria-label={item ? `听韵母 ${f.final} 例字 ${item.hanzi} ${item.jp}` : `韵母 ${f.final}`}
-                  onClick={() => item && play(item.id)}
-                  className={`rounded-lg px-2 py-2 text-center ${
-                    item && playingId === item.id
-                      ? "bg-[var(--accent-soft)] outline outline-1 outline-[var(--accent)]"
-                      : "bg-[var(--surface2)]"
-                  }`}
-                >
-                  <span className="jp block text-base font-bold" style={{ color: "var(--c-final)" }}>
-                    {f.final}
-                  </span>
-                  {item && (
-                    <>
-                      <span className="block text-base">
-                        {item.hanzi} <Jp jp={item.jp} className="text-sm font-bold" />
-                      </span>
-                      <span className="block text-xs leading-snug text-[var(--dim)]">
-                        {item.gloss}
-                        {item.altVoice && "（合成音源不同）"}
-                      </span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
+          <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {g.finals.map((f) => (
+              <FinalCard key={f.final} final={f.final} />
+            ))}
           </div>
         </div>
       ))}
       <p className="text-xs leading-relaxed text-[var(--dim)]">
-        官方口径共 58 个韵母（1993 年 56 个，2018 年新增 a 与 oet）；其中 en
-        只有韵母格、没有例字音节，m、ng 为鼻音自成音节、官方单列。本表列有例字的
-        57 个韵母加 m、ng 共 59 格，逐格可点听；en、um、up 没有对应音节，不列卡。
-        标「合成音源不同」的六格（eu、em、ep、et、oet、a）音频由合成器按粤拼生成。
+        每张卡上半区是韵母单独音（从例字录音切出的韵母段，带例字声调，标注在卡上），
+        下半区是例字整字读音。官方口径共 58 个韵母（1993 年 56 个，2018 年新增 a
+        与 oet）；其中 en 只有韵母格、没有例字音节，m、ng 为鼻音自成音节、官方单列。
+        本表列有例字的 57 个韵母加 m、ng 共 59 格；en、um、up 没有对应音节，不列卡。
+        掉 deu6 是真人录音（Lingua Libre，CC BY-SA 4.0）；舔、夾、坺、oet6、a6
+        由同一香港语音的音段拼接，卡片上注明。
       </p>
+    </div>
+  );
+}
+
+/** 一组懶音对照：左标准音、右懶音，另有对比播放依次播两遍 */
+function LazyPairCard({ pair }: { pair: LazyPair }) {
+  const { play, playSequence, playingId } = usePlayer();
+  const std = ITEM_BY_ID[pair.standardId];
+  const lazy = ITEM_BY_ID[pair.lazyId];
+  if (!std || !lazy) return null;
+  const side = (
+    item: Item,
+    text: string,
+    label: string,
+    sub: string,
+    soft: string,
+  ) => (
+    <button
+      type="button"
+      aria-label={`听${label} ${text} ${item.jp}`}
+      onClick={() => play(item.id)}
+      className="flex flex-col items-center px-2 py-3"
+      style={{ background: playingId === item.id ? "var(--accent-soft)" : soft }}
+    >
+      <span className="text-xs font-semibold text-[var(--dim)]">{label}</span>
+      <span className="mt-1 text-2xl font-semibold leading-none">{text}</span>
+      <span className="mt-1.5 flex items-center gap-1.5">
+        <Jp jp={item.jp} className="text-lg font-bold" />
+        {playingId === item.id ? <EqBars /> : <span className="text-xs">🔊</span>}
+      </span>
+      <span className="mt-0.5 text-xs text-[var(--dim)]">{sub}</span>
+    </button>
+  );
+  return (
+    <div className="overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)]">
+      <div className="grid grid-cols-2 divide-x divide-[var(--border)]">
+        {side(std, pair.standardText ?? std.hanzi, "标准音", "教学以此为准", "var(--green-soft)")}
+        {side(lazy, pair.lazyText, "香港懶音", "听懂即可", "var(--surface2)")}
+      </div>
+      <button
+        type="button"
+        aria-label={`对比播放 ${pair.note}：先标准音后懶音`}
+        onClick={() => playSequence([std.id, lazy.id])}
+        className="w-full border-t border-[var(--border)] bg-[var(--surface)] py-2.5 text-sm font-medium"
+      >
+        ▶ 对比播放：标准音 → 懶音（{pair.note}）
+      </button>
+    </div>
+  );
+}
+
+/** 懶音对照全组（可按 groupIds 只显示其中几组） */
+export function LazyContrast({ groupIds }: { groupIds?: string[] }) {
+  const groups = groupIds
+    ? LAZY_GROUPS.filter((g) => groupIds.includes(g.id))
+    : LAZY_GROUPS;
+  return (
+    <div className="space-y-4">
+      {groups.map((g) => (
+        <section key={g.id}>
+          <h4 className="font-semibold">{g.title}</h4>
+          <p className="mt-0.5 text-sm leading-relaxed text-[var(--dim)]">{g.desc}</p>
+          <div className="mt-2 space-y-2">
+            {g.pairs.map((pair) => (
+              <LazyPairCard key={pair.note} pair={pair} />
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
