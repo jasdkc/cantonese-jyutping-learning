@@ -7,13 +7,15 @@ export type Block =
   | { type: "cards"; title?: string; itemIds: string[]; note?: string; sequenceLabel?: string }
   | { type: "contrast"; title?: string; pairs: [string, string][]; note?: string }
   | { type: "tones" }
-  | { type: "initials" }
-  | { type: "finals"; nuclei?: string[] }
+  | { type: "initials"; collapsible?: string }
+  | { type: "finals"; nuclei?: string[]; collapsible?: string }
   | { type: "finalCards"; title?: string; finals: string[]; note?: string }
-  | { type: "lazy"; groupIds?: string[] }
+  | { type: "lazy"; groupIds?: string[]; collapsible?: string }
   | { type: "words"; title?: string; itemIds: string[]; note?: string }
   | { type: "lines"; itemIds: string[] }
   | { type: "tips"; items: { title: string; body: string; itemIds?: string[] }[] };
+
+export type LessonQuizMode = "listen-jp" | "jp-listen" | "tone" | "final-listen";
 
 export interface Lesson {
   id: string;
@@ -23,6 +25,8 @@ export interface Lesson {
   blocks: Block[];
   /** 课末小练习题池（item id） */
   quizPool: string[];
+  /** 课末小练习题型，默认 ["listen-jp", "jp-listen"] */
+  quizModes?: LessonQuizMode[];
 }
 
 export const LESSONS: Lesson[] = [
@@ -80,7 +84,7 @@ export const LESSONS: Lesson[] = [
       {
         type: "text",
         body: [
-          "粤语有六个声调，比普通话多两个。好消息是：粤拼把调号直接写成数字 1–6，不用背符号。同一组 si，换数字就是不同的字，逐个点来听：",
+          "粤语有六个声调，比普通话多两个。好消息是：粤拼把调号直接写成数字 1–6，不用背符号。下面曲度图里的 5 代表你嗓子自然发出的最高音、1 代表最低音，两位数字就是起点到终点（如 55 从头高到尾，35 从中间扬到最高）。同一组 si，换数字就是不同的字，逐个点来听：",
         ],
       },
       { type: "tones" },
@@ -89,8 +93,15 @@ export const LESSONS: Lesson[] = [
         title: "怎么记",
         body: [
           "1、3、6 是平调，区别只在高低：1 最高，3 中间，6 最低。2 是高升，5 是低升（升得缓），4 是低降。",
-          "普通话背景最容易混的是 3 和 6（都是平的）、2 和 5（都是升的）。练习里有声调听辨专项，专门磨这两对。",
+          "普通话背景最容易混的是 3 和 6（都是平的）、2 和 5（都是升的）。如果你已经会用粤语数数，记住下面这句六字口诀，比背「阴平 55 / 阳上 23」快十倍：",
         ],
+      },
+      {
+        type: "cards",
+        title: "经典记调口诀：三九四零五二（3-9-4-0-5-2）",
+        itemIds: ["saam1", "gau2", "sei3", "ling4", "ng5", "ji6"],
+        sequenceLabel: "连念 3-9-4-0-5-2",
+        note: "这六个数字按粤语读出来，声调正好依次是 1、2、3、4、5、6 调！平时忘了几调怎么读，默念一遍「三九四零五二」就能秒校音高。",
       },
       {
         type: "cards",
@@ -102,7 +113,7 @@ export const LESSONS: Lesson[] = [
         type: "text",
         title: "入声：短促的第七种感觉",
         body: [
-          "以 -p、-t、-k 结尾的音节叫入声，读得短促、戛然而止。粤拼里入声不单独编号，仍标 1、3、6（按音高归类）：",
+          "以 -p、-t、-k 结尾的音节叫入声：发完元音立刻用嘴唇（-p）、舌尖（-t）或舌根（-k）把气流憋住不喷出来，所以听起来短促、戛然而止。粤拼里入声不单独编号，仍按音高归到 1、3、6 调：",
         ],
       },
       {
@@ -120,7 +131,8 @@ export const LESSONS: Lesson[] = [
         note: "十 sap6 收 -p（双唇闭合）、八 baat3 收 -t（舌尖抵齿龈）、六 luk6 收 -k（舌根抬起）。三个都是短促戛然而止，第 5 课细讲。",
       },
     ],
-    quizPool: ["si1", "si2", "si3", "si4", "si5", "si6", "fu1", "fu2", "fu3", "fu4", "fu5", "fu6", "sik1", "sik3", "sik6", "sap6", "baat3", "luk6"],
+    quizPool: ["si1", "si2", "si3", "si4", "si5", "si6", "fu1", "fu2", "fu3", "fu4", "fu5", "fu6", "sik1", "sik3", "sik6", "sap6", "baat3", "luk6", "ling4"],
+    quizModes: ["tone", "listen-jp", "jp-listen"],
   },
   {
     id: "l3",
@@ -131,7 +143,7 @@ export const LESSONS: Lesson[] = [
       {
         type: "text",
         body: [
-          "粤语声母共 19 个，外加零声母。大部分和普通话拼音接近，真正的坑只有几个，先讲清再看全表。",
+          "粤语声母共 19 个，外加「零声母」（没有声母、直接张嘴发韵母）。大部分和普通话拼音接近，真正的坑只有几个，先讲清再按发音位置逐组听。",
         ],
       },
       {
@@ -179,11 +191,14 @@ export const LESSONS: Lesson[] = [
           },
         ],
       },
-      { type: "lazy" },
+      {
+        type: "lazy",
+        collapsible: "香港懶音 10 组标准音 vs 懶音对照卡（听力变体，听懂即可）",
+      },
       {
         type: "text",
         title: "19 个声母 + 零声母，逐组点听",
-        body: ["下面按发音部位分组，每个声母一张例卡，全部点一遍再看全表。"],
+        body: ["下面按嘴巴挡气的位置分组（唇、舌尖、舌根、圆唇、舌叶），每个声母一张例卡，全部点一遍就齐了。"],
       },
       { type: "cards", title: "唇音：b、p、m、f", itemIds: ["baa1", "paa3", "maa1", "faa1"] },
       { type: "cards", title: "舌尖音：d、t、n、l", itemIds: ["daa2", "taa1", "naa5", "laa1"] },
@@ -197,11 +212,9 @@ export const LESSONS: Lesson[] = [
         note: "愛 oi3 是零声母，直接以元音开头；唔 m4、五 ng5 是鼻音自己成一个音节，没有元音。",
       },
       {
-        type: "text",
-        title: "声母全表",
-        body: ["和速查区同一张表，每行例字都可点听，提示里写了和普通话/英语对照的区别。"],
+        type: "initials",
+        collapsible: "声母全表（19 个 + 零声母，含普通话/英语对照提示，与速查表相同）",
       },
-      { type: "initials" },
     ],
     quizPool: ["baa1", "paa3", "maa1", "faa1", "daa2", "taa1", "naa5", "laa1", "gaa1", "kaa1", "ngaa4", "haa1", "gwaa1", "kwaa1", "waa1", "zaa1", "caa1", "saa1", "jaa5", "oi3", "ngo5", "bou2", "pou2", "dai2", "tai2", "nei5", "lei5", "m4", "ng5"],
   },
@@ -228,6 +241,7 @@ export const LESSONS: Lesson[] = [
         title: "核心元音",
         body: [
           "aa/a 之外，i、u、e、o 都能在普通话或英语里找到近似音（对照说法，不是粤语读音本身）。真正要单独练的是三个：yu、oe、eo。下面九个核心元音逐个给例卡：",
+          "提示：韵母卡上区是《粵音資料集叢》香港真人男声纯韵母（零声母原生录音），下区是女声例字整字（少数口语字同用真人男声），声线不同属正常。",
         ],
       },
       {
@@ -246,12 +260,12 @@ export const LESSONS: Lesson[] = [
           },
           {
             title: "oe：圆唇的 e",
-            body: "先发 e（bed 的 e），舌头不动，把嘴唇收圆，就是 oe。goe3 鋸、hoeng1 香都是它。",
+            body: "先发 e（英语 bed 的 e），舌头别动，把嘴唇慢慢撅圆像吹口哨，就是 oe。goe3 鋸、hoeng1 香都是它。",
             itemIds: ["goe3", "hoeng1", "goek3"],
           },
           {
             title: "eo：只出现在 eoi/eon/eot",
-            body: "seoi2 水、seon3 信、ceot1 出。eoi 是圆唇滑向 i，读的时候嘴唇先圆后展。",
+            body: "seoi2 水、seon3 信、ceot1 出。嘴唇先微撅发短促圆唇音，再迅速滑向 i、n 或 t。",
             itemIds: ["seoi2", "seon3", "ceot1"],
           },
           {
@@ -275,11 +289,15 @@ export const LESSONS: Lesson[] = [
       {
         type: "text",
         title: "韵母全表（官方 58 个口径，按元音分组）",
-        body: ["香港语言学学会粤拼方案 1993 年原有 56 个韵母，2018 年新增 a 与 oet，共 58 个。其中 en 只有韵母格、没有例字音节；m、ng 是鼻音自成音节，官方单列。下面把有例字的 57 个韵母加 m、ng 共 59 格逐个给例字：每格上半区听韵母单独音，下半区听例字整字。en、um、up 没有对应音节，不列卡。速查区也有同一张表可搜索。"],
+        body: ["香港语言学学会粤拼方案 1993 年原有 56 个韵母，2018 年新增 a 与 oet，共 58 个。其中 en 只有韵母格、没有例字音节；m、ng 是鼻音自成音节，官方单列。下面折叠区收纳全部 59 格（57 个有例字韵母 + m/ng，en/um/up 无对应音节不列卡），需要全览时点开，或随时去「速查」搜索。"],
       },
-      { type: "finals" },
+      {
+        type: "finals",
+        collapsible: "全部 59 格韵母全表（按元音分组，每格含真人纯韵母 + 例字）",
+      },
     ],
     quizPool: ["gaai1", "gai1", "saam1", "sam1", "syu1", "goe3", "seoi2", "hoeng1", "sei3", "hoi1", "hou2", "siu1", "fui1", "se1", "ho2", "saa1", "syun1", "ceot1", "zau1", "zaau1", "goek3", "seon3", "syut3"],
+    quizModes: ["final-listen", "listen-jp", "jp-listen"],
   },
   {
     id: "l5",
@@ -315,9 +333,9 @@ export const LESSONS: Lesson[] = [
       },
       {
         type: "text",
-        title: "入声韵尾 -p/-t/-k：不送气，戛然而止",
+        title: "入声韵尾 -p/-t/-k：堵住憋气，绝不喷出来",
         body: [
-          "入声韵尾和鼻音韵尾位置一一对应：-p 对 -m（双唇）、-t 对 -n（舌尖）、-k 对 -ng（舌根）。区别是入声把气流完全堵住、声音立刻停，而且不送气——不要读成英语 cap/cat 的爆破音。",
+          "入声韵尾和鼻音韵尾位置一一对应：-p 对 -m（双唇闭紧）、-t 对 -n（舌尖顶上牙龈）、-k 对 -ng（舌根抬起堵住喉咙）。口诀：摆好嘴型后把气流憋住不松开，声音立刻停住，千万不要读成英语 cap/cat 的爆破喷气。",
         ],
       },
       {

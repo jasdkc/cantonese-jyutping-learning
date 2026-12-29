@@ -236,7 +236,8 @@ export const ITEMS: Item[] = [
   S("dei6", "地", "地"),
   S("tit3", "鐵", "铁"),
 
-  // —— 数字与常用字（练习池扩充）——
+  // —— 数字与常用字（练习池扩充 & 记调口诀 394052）——
+  S("ling4", "零", "零（数字 0，4 调）"),
   S("jat1", "一", "一"),
   S("ji6", "二", "二"),
   S("cat1", "七", "七"),
@@ -410,7 +411,7 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "a", label: "a 组（短 a）",
-    tip: "a 是短促的央元音，近英语 about 的 a（英语对照）。日常字里的短 a 多带韵尾；单独的 a 是 2018 年新增韵母，只出现在弱读音节，如四十四中间的「十」。下面九个逐个点听。",
+    tip: "a 是短促放松的轻音（嘴微张、不拉长，近英语 about 开头的 a）。日常字里的短 a 多带韵尾；单独的 a 是 2018 年新增韵母，只出现在弱读音节，如四十四中间的「十」。下面九个逐个点听。",
     finals: [
       { final: "a", exampleId: "a6" },
       { final: "ai", exampleId: "gai1" },
@@ -474,7 +475,7 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "oe", label: "oe 组",
-    tip: "oe 是圆唇的 e：先摆 e 的舌位，再把嘴唇收圆。普通话和英语都没有，要单独练。oet 是 2018 年新增韵母，只见于打嗝等拟声词，音频由同一真人发音人的音段拼接，卡片上注明。",
+    tip: "oe 是圆唇的 e：先发 e 的音、舌头不动，把嘴唇慢慢撅圆像吹口哨。普通话和英语都没有，要单独练。oet 是 2018 年新增韵母，只见于打嗝等拟声词，音频由同一真人发音人的音段拼接，卡片上注明。",
     finals: [
       { final: "oe", exampleId: "goe3" },
       { final: "oeng", exampleId: "goeng1" },
@@ -484,7 +485,7 @@ export const FINAL_GROUPS: FinalGroup[] = [
   },
   {
     nucleus: "eo", label: "eo 组",
-    tip: "eo 是短促的圆唇央元音，只出现在 eoi/eon/eot 里。eoi 近「需」的粤语读法，圆唇滑向 i。",
+    tip: "eo 是短促的圆唇中元音（嘴唇微撅），只出现在 eoi/eon/eot 里。eoi 近「需」的粤语读法，嘴唇先圆再迅速滑向 i。",
     finals: [
       { final: "eoi", exampleId: "seoi2" },
       { final: "eon", exampleId: "seon3" },

@@ -41,6 +41,33 @@ export function useMask(): MaskCtx {
   return useContext(MaskContext);
 }
 
+/** 课内大表折叠容器：保留全部例卡完整性，同时避免手机端连滑十几屏 */
+export function CollapsibleBlock({
+  summary,
+  defaultOpen = false,
+  children,
+}: {
+  summary: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="overflow-hidden rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)]">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-sm font-semibold"
+      >
+        <span>{open ? `收起：${summary}` : `展开：${summary}`}</span>
+        <span className="shrink-0 text-xs text-[var(--dim)]">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && <div className="border-t border-[var(--border)] p-3">{children}</div>}
+    </section>
+  );
+}
+
 /** 粤拼三色渲染：声母蓝 / 韵母绿 / 声调红 */
 export function Jp({ jp, className = "" }: { jp: string; className?: string }) {
   return (
@@ -582,6 +609,9 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
     : FINAL_GROUPS;
   return (
     <div className="space-y-4">
+      <p className="rounded-lg bg-[var(--surface2)] px-3 py-2 text-xs leading-relaxed text-[var(--dim)]">
+        声线提示：每张卡上区是《粵音資料集叢》香港真人男声纯韵母，下区是女声例字整字（掉/舔/夾/坺/oet6/a6 同用真人男声），两者声线不同属正常。
+      </p>
       {groups.map((g) => (
         <div key={g.nucleus} className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3">
           <h4 className="font-semibold">{g.label}（{g.finals.length} 个）</h4>

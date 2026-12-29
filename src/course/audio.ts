@@ -1,5 +1,5 @@
 // 预生成香港粤语音频（静态版数据层）。
-// 共 252 条：
+// 共 253 条：
 // - 日常例字、词、歌词句用 Microsoft Edge TTS 香港粤语语音 zh-HK-HiuGaaiNeural
 //   （语速 -10%，合成文本与卡片汉字逐条一致）；
 // - 56 条韵母单独音（final-<韵母>）与 deu6 掉 / lem2 舔 / gep6 夾 / sik3 錫
@@ -13,7 +13,7 @@
 // Blob 走 objectURL。这样整个仓库只有文本文件，推送后 GitHub Pages 与本地双击
 // index.html 开箱就能发音，不依赖设备端 speechSynthesis。
 // 重新生成见 README「音频数据」与 scripts/generate-audio.py。
-export const AUDIO_VERSION = 6;
+export const AUDIO_VERSION = 7;
 
 declare global {
   interface Window {

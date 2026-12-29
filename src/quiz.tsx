@@ -1,10 +1,27 @@
 import { useMemo, useRef, useState } from "react";
-import { ITEM_BY_ID, LINES, SYLLABLES, TONES, WORDS, parseSyllable, type Item } from "./course/items";
+import {
+  FINAL_EXAMPLE,
+  FINAL_GROUPS,
+  ITEM_BY_ID,
+  LINES,
+  SYLLABLES,
+  TONES,
+  WORDS,
+  parseSyllable,
+  type Item,
+} from "./course/items";
 import { EqBars, Jp } from "./components";
 import { usePlayer } from "./player";
 import { isInReview, useProgress } from "./state";
 
-export type QuizMode = "listen-jp" | "jp-listen" | "tone";
+export type QuizMode = "listen-jp" | "jp-listen" | "tone" | "final-listen";
+
+/** 纯韵母辨音题池：59 个韵母各自对应的例字条目 id */
+export const FINAL_QUIZ_POOL: string[] = Object.values(FINAL_EXAMPLE);
+
+const FINAL_GROUP_BY_FINAL = Object.fromEntries(
+  FINAL_GROUPS.flatMap((g) => g.finals.map((f) => [f.final, g])),
+);
 
 const ASPIRATION: Record<string, string> = {
   b: "p", p: "b", d: "t", t: "d", g: "k", k: "g", z: "c", c: "z", gw: "kw", kw: "gw",
@@ -106,6 +123,67 @@ function distractors(target: Item, pool: Item[], n: number): Item[] {
   return out.slice(0, n);
 }
 
+/** 两个纯韵母之间的差异类型（用于纯韵母辨音干扰项排序与错题解释） */
+function splitFinalCoda(f: string): [string, string] {
+  for (const c of ["ng", "m", "n", "p", "t", "k"]) {
+    if (f.endsWith(c) && f.length > c.length) return [f.slice(0, -c.length), c];
+  }
+  return [f, ""];
+}
+
+const CONFUSABLE_NUCLEI = new Set(["oe", "eo", "yu", "e", "o"]);
+
+export function finalDiffScore(fa: string, fb: string): number {
+  if ((fa.startsWith("aa") && fb === fa.slice(1)) || (fb.startsWith("aa") && fa === fb.slice(1))) {
+    return 0; // aa / a 长短对立（最高教学价值）
+  }
+  const [na, ca] = splitFinalCoda(fa);
+  const [nb, cb] = splitFinalCoda(fb);
+  if (na === nb && ca !== cb) return 1; // 同韵腹、不同韵尾
+  const ga = FINAL_GROUP_BY_FINAL[fa]?.nucleus ?? na;
+  const gb = FINAL_GROUP_BY_FINAL[fb]?.nucleus ?? nb;
+  if (ga === gb) return 1;
+  if (CONFUSABLE_NUCLEI.has(ga) && CONFUSABLE_NUCLEI.has(gb)) return 2; // oe/eo/yu/e/o 易混圆唇与中元音
+  if (ca && ca === cb) return 3; // 同韵尾、不同韵腹
+  return 4;
+}
+
+export function explainFinalDiff(correct: Item, chosen: Item): string {
+  const fc = parseSyllable(correct.jp).final;
+  const fh = parseSyllable(chosen.jp).final;
+  const score = finalDiffScore(fc, fh);
+  if (score === 0) {
+    return `aa/a 长短之别：正确韵母是 ${fc}（例字 ${correct.hanzi} ${correct.jp}），你选的是 ${fh}。aa 嘴张大拖长，a 短促放松。`;
+  }
+  const [nc, cc] = splitFinalCoda(fc);
+  const [nh, ch] = splitFinalCoda(fh);
+  if (nc === nh && cc !== ch) {
+    return `韵尾不同：正确韵母 ${fc} 收 ${cc ? `-${cc}` : "开尾"}（例字 ${correct.hanzi} ${correct.jp}），你选的 ${fh} 收 ${ch ? `-${ch}` : "开尾"}。-m/-p 双唇闭合、-n/-t 舌尖抵齿龈、-ng/-k 舌根抬起。`;
+  }
+  const grpTip = FINAL_GROUP_BY_FINAL[fc]?.tip;
+  return `正确韵母是 ${fc}（例字 ${correct.hanzi} ${correct.jp}），你选的是 ${fh}（例字 ${chosen.hanzi} ${chosen.jp}）。${grpTip ? grpTip : ""}`;
+}
+
+function finalDistractors(target: Item, n: number): Item[] {
+  const tf = parseSyllable(target.jp).final;
+  const candidates = FINAL_QUIZ_POOL.map((id) => ITEM_BY_ID[id]).filter(
+    (i): i is Item => i !== undefined && parseSyllable(i.jp).final !== tf,
+  );
+  const byScore = new Map<number, Item[]>();
+  for (const item of candidates) {
+    const sc = finalDiffScore(tf, parseSyllable(item.jp).final);
+    const list = byScore.get(sc) ?? [];
+    list.push(item);
+    byScore.set(sc, list);
+  }
+  const out: Item[] = [];
+  for (const sc of [...byScore.keys()].sort((a, b) => a - b)) {
+    if (out.length >= n) break;
+    out.push(...shuffle(byScore.get(sc) ?? []));
+  }
+  return out.slice(0, n);
+}
+
 interface Question {
   target: Item;
   options: Item[];
@@ -122,8 +200,18 @@ function buildQuestions(poolIds: string[], count: number, modes: QuizMode[]): Qu
   ];
   const targets = shuffle(pool).slice(0, Math.min(count, pool.length));
   return targets.map((target, idx) => {
-    const mode = modes[idx % modes.length] as QuizMode;
+    let mode = modes[idx % modes.length] as QuizMode;
     if (mode === "tone") return { target, options: [], mode };
+    if (mode === "final-listen") {
+      const f = target.kind === "syllable" ? parseSyllable(target.jp).final : "";
+      const repId = f ? FINAL_EXAMPLE[f] : undefined;
+      const rep = repId ? ITEM_BY_ID[repId] : undefined;
+      if (rep) {
+        const opts = shuffle([rep, ...finalDistractors(rep, 3)]);
+        return { target: rep, options: opts, mode };
+      }
+      mode = "listen-jp";
+    }
     const opts = shuffle([target, ...distractors(target, distractorPool, 3)]);
     return { target, options: opts, mode };
   });
@@ -171,14 +259,17 @@ export function QuizSession({
   // 声调听辨参考音避开与题干同声韵（考 si 用 fu 作参考，考 fu 等用 si 作参考），防同录音配对
   const toneRefBase = q.target.id.replace(/[1-6]$/, "") === "si" ? "fu" : "si";
   const toneRefId = (tone: number) => `${toneRefBase}${tone}`;
+  const audioIdFor = (item: Item, mode: QuizMode) =>
+    mode === "final-listen" ? `final-${parseSyllable(item.jp).final}` : item.id;
+  const targetAudioId = audioIdFor(q.target, q.mode);
 
   const start = () => {
     setStarted(true);
-    if (q.mode !== "jp-listen") play(q.target.id);
+    if (q.mode !== "jp-listen") play(targetAudioId);
   };
 
   /** 点选项卡片：
-   *  - 提交前只选中，绝不判分、不记录；「听音选粤拼」提交前不放选项读音防泄题，
+   *  - 提交前只选中，绝不判分、不记录；「听音选粤拼」与「听纯韵母辨音」提交前不放选项读音防泄题，
    *    「看粤拼选读音」与「声调听辨（异声韵参考音）」可先试听改选。
    *  - 判分后所有模式点选项卡片均可试听对比，但不再改变选中与判分结果。 */
   const preview = (id: string, audioId: string, playBeforeSubmit = true) => {
@@ -210,7 +301,7 @@ export function QuizSession({
       setSelected(null);
       setSubmitted(false);
       submittedRef.current = false;
-      if (nq.mode !== "jp-listen") play(nq.target.id);
+      if (nq.mode !== "jp-listen") play(audioIdFor(nq.target, nq.mode));
     }
   };
 
@@ -273,6 +364,7 @@ export function QuizSession({
           {q.mode === "listen-jp" && "听音选粤拼"}
           {q.mode === "jp-listen" && "看粤拼选读音"}
           {q.mode === "tone" && "声调听辨"}
+          {q.mode === "final-listen" && "听纯韵母辨音"}
         </span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]">
@@ -284,6 +376,7 @@ export function QuizSession({
 
       <p className="mt-3 text-center text-sm text-[var(--dim)]">
         {q.mode === "listen-jp" && "听上方题目读音，点选对应粤拼；点『确定』判对错，判分后可点各选项听读音对比"}
+        {q.mode === "final-listen" && "听上方香港真人纯韵母读音，点选对应韵母；点『确定』判对错，判分后可点各选项听对比"}
         {q.mode === "jp-listen" && "点卡片试听读音，可反复试听改选；点『确定』才判对错"}
         {q.mode === "tone" && "听上方题目读音，可点下方声调听参考音对比并选中；点『确定』才判对错"}
       </p>
@@ -298,6 +391,19 @@ export function QuizSession({
             className="rounded-full bg-[var(--accent-soft)] px-6 py-3 text-lg font-medium"
           >
             {playingId === q.target.id ? <EqBars /> : "🔊"} 重播题目读音
+          </button>
+        </div>
+      )}
+      {q.mode === "final-listen" && (
+        <div className="mt-3 text-center">
+          <p className="mb-2 font-medium">听纯韵母读音，选出对应韵母</p>
+          <button
+            type="button"
+            aria-label="重播纯韵母读音"
+            onClick={() => play(targetAudioId)}
+            className="rounded-full bg-[var(--green-soft)] px-6 py-3 text-lg font-medium"
+          >
+            {playingId === targetAudioId ? <EqBars /> : "🔊"} 重播纯韵母读音
           </button>
         </div>
       )}
@@ -364,6 +470,9 @@ export function QuizSession({
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-2">
           {q.options.map((opt, i) => {
+            const optFinal = q.mode === "final-listen" ? parseSyllable(opt.jp).final : "";
+            const optAudioId = audioIdFor(opt, q.mode);
+            const hideBeforeSubmit = q.mode === "listen-jp" || q.mode === "final-listen";
             const state = !answered
               ? opt.id === selected
                 ? "bg-[var(--accent-soft)] outline outline-2 outline-[var(--accent)]"
@@ -380,17 +489,28 @@ export function QuizSession({
                 aria-pressed={!answered && opt.id === selected}
                 aria-label={
                   answered
-                    ? q.mode === "listen-jp"
-                      ? `试听粤拼 ${opt.jp} 的读音`
-                      : `试听读音 ${"ABCD"[i]}`
-                    : q.mode === "listen-jp"
-                      ? `选中粤拼 ${opt.jp}`
-                      : `试听并选中读音 ${"ABCD"[i]}`
+                    ? q.mode === "final-listen"
+                      ? `试听韵母 ${optFinal} 单独音`
+                      : q.mode === "listen-jp"
+                        ? `试听粤拼 ${opt.jp} 的读音`
+                        : `试听读音 ${"ABCD"[i]}`
+                    : q.mode === "final-listen"
+                      ? `选中韵母 ${optFinal}`
+                      : q.mode === "listen-jp"
+                        ? `选中粤拼 ${opt.jp}`
+                        : `试听并选中读音 ${"ABCD"[i]}`
                 }
-                onClick={() => preview(opt.id, opt.id, q.mode !== "listen-jp")}
+                onClick={() => preview(opt.id, optAudioId, !hideBeforeSubmit)}
                 className={`rounded-lg px-3 py-3.5 text-center ${state}`}
               >
-                {q.mode === "listen-jp" ? (
+                {q.mode === "final-listen" ? (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <span className="jp text-2xl font-bold" style={{ color: "var(--c-final)" }}>
+                      {optFinal}
+                    </span>
+                    {answered && (playingId === optAudioId ? <EqBars /> : <span className="text-xs">🔊</span>)}
+                  </span>
+                ) : q.mode === "listen-jp" ? (
                   <span className="inline-flex items-center justify-center gap-1.5">
                     <Jp jp={opt.jp} className="text-xl font-bold" />
                     {answered && (playingId === opt.id ? <EqBars /> : <span className="text-xs">🔊</span>)}
@@ -405,6 +525,11 @@ export function QuizSession({
                     )}
                   </span>
                 )}
+                {answered && q.mode === "final-listen" && (
+                  <span className="mt-0.5 block text-xs text-[var(--dim)]">
+                    例 {opt.hanzi} <Jp jp={opt.jp} className="font-bold" /> · {opt.gloss}
+                  </span>
+                )}
                 {answered && q.mode === "listen-jp" && (
                   <span className="mt-0.5 block text-sm text-[var(--dim)]">
                     {opt.hanzi} · {opt.gloss}
@@ -412,7 +537,7 @@ export function QuizSession({
                 )}
                 {!answered && opt.id === selected && (
                   <span className="mt-0.5 block text-xs font-medium text-[var(--accent)]">
-                    {q.mode === "listen-jp" ? "已选中，点『确定』判对错" : "已选中，可继续试听改选"}
+                    {hideBeforeSubmit ? "已选中，点『确定』判对错" : "已选中，可继续试听改选"}
                   </span>
                 )}
               </button>
@@ -444,33 +569,81 @@ export function QuizSession({
           }`}
         >
           {isCorrect ? (
-            <span>
-              ✓ 答对了：{q.target.hanzi} <Jp jp={q.target.jp} className="font-bold" />（
-              {q.target.gloss}）
-            </span>
+            q.mode === "final-listen" ? (
+              <span>
+                ✓ 答对了：韵母{" "}
+                <strong className="jp" style={{ color: "var(--c-final)" }}>
+                  {parseSyllable(q.target.jp).final}
+                </strong>
+                （例字 {q.target.hanzi} <Jp jp={q.target.jp} className="font-bold" /> · {q.target.gloss}）
+              </span>
+            ) : (
+              <span>
+                ✓ 答对了：{q.target.hanzi} <Jp jp={q.target.jp} className="font-bold" />（
+                {q.target.gloss}）
+              </span>
+            )
           ) : q.mode === "tone" ? (
             <span>
               ✗ 这是 {correctId} 调：{q.target.hanzi}{" "}
               <Jp jp={q.target.jp} className="font-bold" />。
               {TONES.find((t) => t.tone === Number(correctId))?.tip}
             </span>
+          ) : q.mode === "final-listen" && chosenItem ? (
+            <span>✗ {explainFinalDiff(q.target, chosenItem)}</span>
           ) : chosenItem ? (
             <span>✗ {explainDiff(q.target, chosenItem)}</span>
           ) : null}
           {!isCorrect && (() => {
-            const compareChosenId =
-              q.mode === "tone" && selected
-                ? `${q.target.id.replace(/[1-6]$/, "")}${selected}`
-                : chosenItem?.id;
-            const compareChosen = compareChosenId ? ITEM_BY_ID[compareChosenId] : undefined;
-            if (!compareChosen || compareChosen.id === q.target.id) return null;
+            if (q.mode === "final-listen" && chosenItem) {
+              const tf = parseSyllable(q.target.jp).final;
+              const cf = parseSyllable(chosenItem.jp).final;
+              return (
+                <button
+                  type="button"
+                  onClick={() => playSequence([`final-${tf}`, `final-${cf}`])}
+                  className="mt-2.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 text-sm font-medium"
+                >
+                  ▶ 对比听：正确 {tf} → 你选的 {cf}
+                </button>
+              );
+            }
+            if (q.mode === "tone" && selected) {
+              const sameBaseId = `${q.target.id.replace(/[1-6]$/, "")}${selected}`;
+              if (ITEM_BY_ID[sameBaseId] && sameBaseId !== q.target.id) {
+                return (
+                  <button
+                    type="button"
+                    onClick={() => playSequence([q.target.id, sameBaseId])}
+                    className="mt-2.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 text-sm font-medium"
+                  >
+                    ▶ 对比听：正确 {q.target.jp} → 你选的 {sameBaseId}
+                  </button>
+                );
+              }
+              const refCorrect = `si${correctId}`;
+              const refChosen = `si${selected}`;
+              if (ITEM_BY_ID[refCorrect] && ITEM_BY_ID[refChosen]) {
+                return (
+                  <button
+                    type="button"
+                    onClick={() => playSequence([refCorrect, refChosen])}
+                    className="mt-2.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 text-sm font-medium"
+                  >
+                    ▶ 对比听：{correctId} 调（{refCorrect}）→ {selected} 调（{refChosen}）
+                  </button>
+                );
+              }
+              return null;
+            }
+            if (!chosenItem || chosenItem.id === q.target.id) return null;
             return (
               <button
                 type="button"
-                onClick={() => playSequence([q.target.id, compareChosen.id])}
+                onClick={() => playSequence([q.target.id, chosenItem.id])}
                 className="mt-2.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 text-sm font-medium"
               >
-                ▶ 对比听：正确 {q.target.jp} → 你选的 {compareChosen.jp}
+                ▶ 对比听：正确 {q.target.jp} → 你选的 {chosenItem.jp}
               </button>
             );
           })()}

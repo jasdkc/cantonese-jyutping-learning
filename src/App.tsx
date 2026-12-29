@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { LESSONS, type Block, type Lesson } from "./course/lessons";
-import { ALL_ITEMS, FINAL_EXAMPLE, FINAL_GROUPS, INITIAL_ROWS, ITEM_BY_ID, LAZY_GROUPS } from "./course/items";
 import {
+  ALL_ITEMS,
+  FINAL_EXAMPLE,
+  FINAL_GROUPS,
+  INITIAL_ROWS,
+  ITEM_BY_ID,
+  LAZY_GROUPS,
+  SYLLABLES,
+  parseSyllable,
+} from "./course/items";
+import {
+  CollapsibleBlock,
+  EqBars,
   FinalCard,
   FinalsTable,
   HeroSyllable,
   InitialsTable,
   ItemCard,
   ItemCardById,
+  Jp,
   JyutpingAnalyzer,
   LazyContrast,
   LineCard,
@@ -17,9 +29,15 @@ import {
   analyzeJyutpingQuery,
   useMask,
 } from "./components";
-import { Challenge, QuizSession, ResetPracticeRecords, type QuizMode } from "./quiz";
+import {
+  Challenge,
+  FINAL_QUIZ_POOL,
+  QuizSession,
+  ResetPracticeRecords,
+  type QuizMode,
+} from "./quiz";
 import { AudioProvider, usePlayer } from "./player";
-import { ProgressProvider, useProgress } from "./state";
+import { ProgressProvider, isInReview, useProgress } from "./state";
 
 type View = "course" | "practice" | "reference";
 
@@ -360,7 +378,7 @@ function LessonQuiz({ lesson }: { lesson: Lesson }) {
       <QuizSession
         poolIds={lesson.quizPool}
         count={5}
-        modes={["listen-jp", "jp-listen"]}
+        modes={lesson.quizModes ?? ["listen-jp", "jp-listen"]}
         finishLabel="完成本课"
         onFinish={(score, total) => completeLesson(lesson.id, score, total)}
       />
@@ -453,9 +471,21 @@ function BlockView({ block }: { block: Block }) {
     case "tones":
       return <ToneChart />;
     case "initials":
-      return <InitialsTable />;
+      return block.collapsible ? (
+        <CollapsibleBlock summary={block.collapsible}>
+          <InitialsTable />
+        </CollapsibleBlock>
+      ) : (
+        <InitialsTable />
+      );
     case "finals":
-      return <FinalsTable nuclei={block.nuclei} />;
+      return block.collapsible ? (
+        <CollapsibleBlock summary={block.collapsible}>
+          <FinalsTable nuclei={block.nuclei} />
+        </CollapsibleBlock>
+      ) : (
+        <FinalsTable nuclei={block.nuclei} />
+      );
     case "finalCards":
       return (
         <section>
@@ -471,7 +501,13 @@ function BlockView({ block }: { block: Block }) {
         </section>
       );
     case "lazy":
-      return <LazyContrast groupIds={block.groupIds} />;
+      return block.collapsible ? (
+        <CollapsibleBlock summary={block.collapsible}>
+          <LazyContrast groupIds={block.groupIds} />
+        </CollapsibleBlock>
+      ) : (
+        <LazyContrast groupIds={block.groupIds} />
+      );
     case "words":
       return (
         <section>
@@ -522,43 +558,145 @@ function BlockView({ block }: { block: Block }) {
 
 // ——— 练习 ———
 
-const TONE_POOL = [
+const TONE_FOCUS_POOL = ["si2", "si3", "si5", "si6", "fu2", "fu3", "fu5", "fu6"];
+const TONE_ALL_POOL = [
   "si1", "si2", "si3", "si4", "si5", "si6",
   "fu1", "fu2", "fu3", "fu4", "fu5", "fu6",
 ];
+const TONE_ENTERING_POOL = SYLLABLES.filter((i) =>
+  /[ptk]$/.test(parseSyllable(i.jp).final),
+).map((i) => i.id);
 const ALL_POOL = ALL_ITEMS.filter((i) => i.kind !== "line" && !i.lazyOnly).map((i) => i.id);
 
+type PracticeMode = QuizMode | "challenge" | "review-quiz";
+type ToneFocus = "focus" | "all" | "entering";
+
 function PracticeView() {
-  const [mode, setMode] = useState<QuizMode | "challenge" | null>(null);
-  const { itemState } = useProgress();
+  const [mode, setMode] = useState<PracticeMode | null>(null);
+  const [toneFocus, setToneFocus] = useState<ToneFocus>("focus");
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const { itemState, mark } = useProgress();
+  const { play, playingId, preload } = usePlayer();
   const known = [...itemState.values()].filter((s) => s.status === "known").length;
+
+  const reviewItems = useMemo(() => {
+    const out: { item: (typeof ALL_ITEMS)[number]; wrong: number }[] = [];
+    for (const [id, st] of itemState) {
+      const item = ITEM_BY_ID[id];
+      if (!item || item.lazyOnly) continue;
+      if (isInReview(st)) out.push({ item, wrong: st.wrong });
+    }
+    return out.sort((a, b) => b.wrong - a.wrong);
+  }, [itemState]);
+
+  useEffect(() => {
+    if (mode === "final-listen") {
+      preload(Object.keys(FINAL_EXAMPLE).map((f) => `final-${f}`));
+    }
+  }, [mode, preload]);
 
   const entries: { id: QuizMode | "challenge"; title: string; desc: string }[] = [
     { id: "listen-jp", title: "听音选粤拼", desc: "听题目读音，从四个粤拼里选对的（提交前不放选项读音防泄题，判分后可逐个试听对比）。" },
     { id: "jp-listen", title: "看粤拼选读音", desc: "先自己拼读，再逐个点四条读音试听改选，点『确定』才判对错。" },
-    { id: "tone", title: "声调听辨专项", desc: "专磨 3/6、2/5 两对易混声调；参考音避开与题干同声韵，只对比音高走向。" },
+    { id: "final-listen", title: "听纯韵母辨音", desc: "直接听香港真人零声母纯韵母，专练 aa/a、oe/eo/yu 和 -m/-n/-ng/-p/-t/-k 韵尾。" },
+    { id: "tone", title: "声调听辨专项", desc: "支持专攻 3/6 与 2/5、全六调、入声 1/3/6 三档切换；参考音避开同声韵。" },
     { id: "challenge", title: "拼读挑战", desc: "只给粤拼自己读，自评会/不熟；不熟的进复习队列反复出现。" },
   ];
 
+  const tonePool =
+    toneFocus === "focus"
+      ? TONE_FOCUS_POOL
+      : toneFocus === "entering"
+        ? TONE_ENTERING_POOL
+        : TONE_ALL_POOL;
+  const toneCount = toneFocus === "focus" ? 8 : 10;
+
   return (
     <div className="py-3">
-      <p className="mb-3 text-sm text-[var(--dim)]">
-        已标记已会 {known} 个。答错的自动进复习队列，在拼读挑战里优先出现。
-      </p>
       {mode === null ? (
-        <div className="space-y-2">
-          {entries.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              onClick={() => setMode(e.id)}
-              className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-left"
-            >
-              <span className="text-lg font-bold">{e.title}</span>
-              <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{e.desc}</span>
-            </button>
-          ))}
-          <div className="pt-3">
+        <div className="space-y-3">
+          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm">
+                已标记已会 <strong>{known}</strong> 个 · 复习队列{" "}
+                <strong className={reviewItems.length > 0 ? "text-[var(--red)]" : ""}>
+                  {reviewItems.length}
+                </strong>{" "}
+                个
+              </span>
+              {reviewItems.length > 0 && (
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={reviewOpen}
+                    onClick={() => setReviewOpen((o) => !o)}
+                    className="rounded-lg bg-[var(--surface2)] px-2.5 py-1 text-xs font-medium"
+                  >
+                    不熟明细 {reviewOpen ? "▲" : "▼"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode("review-quiz")}
+                    className="rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-[var(--on-accent)]"
+                  >
+                    专刷错题
+                  </button>
+                </div>
+              )}
+            </div>
+            {reviewItems.length === 0 ? (
+              <p className="mt-1 text-xs text-[var(--dim)]">
+                答错或手动标不熟的会进复习队列，届时可在这里逐个点听或一键专刷。
+              </p>
+            ) : reviewOpen ? (
+              <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[var(--border)] pt-2.5">
+                {reviewItems.map(({ item, wrong }) => (
+                  <div
+                    key={item.id}
+                    className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface2)]"
+                  >
+                    <button
+                      type="button"
+                      aria-label={`听不熟条目 ${item.hanzi} ${item.jp}`}
+                      onClick={() => play(item.id)}
+                      className="flex items-center gap-1.5 px-2.5 py-1 text-sm"
+                    >
+                      <span className="font-semibold">{item.hanzi}</span>
+                      <Jp jp={item.jp} className="text-xs font-bold" />
+                      {wrong > 0 && (
+                        <span className="text-xs text-[var(--red)]">错{wrong}</span>
+                      )}
+                      {playingId === item.id ? <EqBars /> : <span className="text-xs">🔊</span>}
+                    </button>
+                    <button
+                      type="button"
+                      title="标记已会，移出复习队列"
+                      aria-label={`将 ${item.hanzi} 标为已会`}
+                      onClick={() => mark(item.id, "known")}
+                      className="border-l border-[var(--border)] px-2 py-1 text-xs font-medium text-[var(--green)]"
+                    >
+                      ✓
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <div className="space-y-2">
+            {entries.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                onClick={() => setMode(e.id)}
+                className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-left"
+              >
+                <span className="text-lg font-bold">{e.title}</span>
+                <span className="mt-0.5 block text-sm leading-relaxed text-[var(--dim)]">{e.desc}</span>
+              </button>
+            ))}
+          </div>
+          <div className="pt-2">
             <ResetPracticeRecords />
             <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
               只清答题成绩与复习队列，不清已会标记。之前被误判的记录可以在这里手动清掉。
@@ -575,14 +713,69 @@ function PracticeView() {
             ← 练习菜单
           </button>
           <h2 className="mb-2 text-lg font-bold">
-            {entries.find((e) => e.id === mode)?.title}
+            {mode === "review-quiz"
+              ? `专刷错题与不熟项（${reviewItems.length} 个）`
+              : entries.find((e) => e.id === mode)?.title}
           </h2>
+          {mode === "tone" && (
+            <div className="mb-3 flex gap-1" role="tablist" aria-label="声调练习范围">
+              {(
+                [
+                  ["focus", "专攻 3/6 与 2/5"],
+                  ["all", "全六调"],
+                  ["entering", "入声 1/3/6"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={toneFocus === id}
+                  onClick={() => setToneFocus(id)}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-medium ${
+                    toneFocus === id
+                      ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                      : "bg-[var(--surface2)] text-[var(--dim)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {mode === "challenge" ? (
             <Challenge />
+          ) : mode === "review-quiz" ? (
+            reviewItems.length > 0 ? (
+              <QuizSession
+                key="review-quiz"
+                poolIds={reviewItems.map((r) => r.item.id)}
+                count={Math.min(10, reviewItems.length)}
+                modes={["listen-jp", "jp-listen"]}
+              />
+            ) : (
+              <p className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--dim)]">
+                复习队列已经空了！
+              </p>
+            )
+          ) : mode === "tone" ? (
+            <QuizSession
+              key={`tone-${toneFocus}`}
+              poolIds={tonePool}
+              count={toneCount}
+              modes={["tone"]}
+            />
+          ) : mode === "final-listen" ? (
+            <QuizSession
+              key="final-listen"
+              poolIds={FINAL_QUIZ_POOL}
+              count={10}
+              modes={["final-listen"]}
+            />
           ) : (
             <QuizSession
               key={mode}
-              poolIds={mode === "tone" ? TONE_POOL : ALL_POOL}
+              poolIds={ALL_POOL}
               count={10}
               modes={[mode]}
             />
