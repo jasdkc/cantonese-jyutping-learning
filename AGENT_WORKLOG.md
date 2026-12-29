@@ -108,3 +108,14 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
 - **当前待办状态**：
   - **【未开始 / 暂缓：待专业粤语人士后续听测】**全站关键音频质量验收（59 条韵母单独音切分、5 条拼接音、10 组懶音对照，附带抽查 `hot3`/`sik3`）。
   - **【未开始：待装 Python 环境后复核】**`scripts/generate-audio.py --unpack` 实跑验证（本机暂缺 Python/ffmpeg/edge-tts）。
+
+## 2026-12-29 本机公共开发环境配置（Antigravity）
+
+- **背景**：Jason 要求 Python / ffmpeg 装在本机公共位置，避免各服务装进自己工作区导致其他项目无法调用。只做环境，未改项目代码。
+- **结果（均为当前用户级 PATH，所有项目/终端共用）**：
+  - Python 3.12.10 → `C:\Tools\Python312`（含 pip 26.3.1），`C:\Tools\Python312` 与 `\Scripts` 已加入用户 PATH；
+  - ffmpeg 8.0.1（Gyan full build，此前已由 winget 装在 `%LOCALAPPDATA%\Microsoft\WinGet\Packages`，但其 `Links` 目录不在 PATH）→ 已把 `%LOCALAPPDATA%\Microsoft\WinGet\Links` 加入用户 PATH，ffmpeg/ffprobe 全局可用；
+  - `edge-tts` 7.4.3 已全局 pip 安装；bun（`%USERPROFILE%\.bun\bin`）也补进 PATH。
+- **注意**：无管理员权限，故用用户级 PATH 而非系统级；已打开的终端/应用需重启才能识别新 PATH（新开的即可）。机器级 PATH 未改动。
+- **验证**：`generate-audio.py --unpack` 写出 252 条 mp3，`ffprobe` 读取正常；随后 `--pack-only audio-raw` 重打包，`git status` 无任何差异（解包/打包字节级一致），上一轮对 `--unpack` 的静态审查项现已实跑通过。`audio-raw/` 已被 gitignore。
+- **未做**：未实跑 edge-tts 联网合成（等有加词/修音频需求时再测）。
