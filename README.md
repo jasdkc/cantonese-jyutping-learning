@@ -108,3 +108,10 @@ python3 scripts/generate-audio.py --pack-only audio-raw  # 只打包已有 mp3
   和 `index.html` 即可。
 - 加词流程：`src/course/items.ts` 登记一条 → `scripts/audio-manifest.json`
   加同一 id 与汉字 → 跑上面的生成脚本 → `bun run build`。
+
+## 项目文档
+
+- `HANDOFF.md`：交接文档（背景、当前状态、待验收项、音频红线、回报格式），
+  接手开发先读这份。
+- `AGENTS.md`：在本仓库工作的 AI Agent 必须遵守的规则。
+- `AGENT_WORKLOG.md`：每轮工作、关键决策与验证结果日志。
