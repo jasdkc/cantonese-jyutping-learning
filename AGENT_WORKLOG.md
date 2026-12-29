@@ -77,3 +77,24 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
   建立记录。三个仓库同步写入并推送。
 - 验证：推送后回读远端 AGENTS.md 确认协议段落存在。
 - 遗留/下一步：无新增待办；后续每个 Agent 按此协议留痕。
+
+## 2026-12-29 接手审计与首轮问题修复（Antigravity）
+
+- **接手与核查**：克隆仓库并通读 `AGENTS.md`/`HANDOFF.md`/`AGENT_WORKLOG.md`/`README.md` 及全部源码；静态核对 252 条音频（193 条词项 + 59 条 `final-*`）在 `items.ts`、`audio-manifest.json`、6 个 `assets/audio-data-*.js` 分片间 1:1 对齐且均为有效 MP3 头，20 个日常词逐音节拆解无缺失。
+- **本轮改动与关键决策**：
+  1. **课程与数据错漏**：第 5 课 `finalCards` 下方注释修正为与实际卡片一致的 `汁 zap1 / 侄 zat6 / 福 fuk1`；`hot3` 例字由「喝」纠为同音字「渴」（`items.ts` 与 `audio-manifest.json` 同步）；`gai3` 释义去除未入 `LAZY_GROUPS` 的懶音提示；`index.html` meta 描述更新为 252 条音频。
+  2. **练习机制与防泄题**（Jason 拍板确认，规则同步写入 `AGENTS.md`/`HANDOFF.md`/`README.md`）：
+     - 「听音选粤拼」提交前点选项只选中不放选项读音（防盲听同录音配对泄题），判分后开放各选项试听对比；
+     - 「声调听辨」参考音避开与题干同声韵（考 `si` 播 `fu`、考 `fu` 播 `si`）；
+     - 干扰项严格按 `kind` 隔离（单音节/词/歌词句各自同类型匹配，多字词与歌词按音节数接近度优先），修复第 6/7 课与综合练习跨类型混抽；
+     - `ItemState` 增加显式 `needsReview` 字段（兼容旧 `localStorage`），修复答对后再标不熟进不了复习队列的问题，并修复拼读挑战牌堆兜底漏过滤 `lazyOnly` 的问题。
+  3. **UI / 播放器 / 速查体验**：修复 `ToneChart` SVG 中 1/2、3/5 调号重叠；`ItemCard` 空格键 `preventDefault`；当前课号持久化到 `localStorage`；速查搜索增加 71 字繁简归一表支持简体检索；`index.html` 音频分片改为 `defer` 非阻塞加载，并由 `scripts/build.mjs` 自动写入 `app.css`/`app.js` 内容哈希及 `audio-data` 的 `?v=<AUDIO_VERSION>` 缓存参数；`player.tsx` 补全 `onError` 重试重设 `playbackRate` 与加载中提示。
+  4. **音频脚本闭环**：`scripts/generate-audio.py` 新增 `--unpack` 与运行前自动从分片补齐 `audio-raw/`，新环境可直接跑 `--only` 加词；打包同步写出 `?v=<AUDIO_VERSION>` 与 `defer`。
+- **验证结果**：
+  - `bun run typecheck` 通过（0 错误）；
+  - `bun run build` 通过（`assets/app.js` 271.0 KiB、`assets/app.css` 19.7 KiB，`index.html` 同步 `app.css?v=3b67e05e`、`app.js?v=50124b51`、`audio?v=5`）；
+  - 自动化校验脚本验证 71 对繁简搜索、`index.html` 6 分片 `defer`+哈希、第 5 课注释、`isInReview` 7 组边界用例、252 条清单对齐全部通过。
+  - 注：本机暂未安装 Python/ffmpeg/edge-tts，故 `generate-audio.py` 改动为静态审查，待后续安装 Python 环境后实跑 `--unpack` 复核。
+- **遗留问题与下一步待办**：
+  - **【未开始 / 暂缓：待专业粤语人士后续听测】**全站关键音频质量验收（59 条韵母单独音切分、5 条音段拼接音、10 组懶音对照，附带抽查 `hot3`/`sik3`），Jason 指示放后一步。
+  - **【进行中】**推送 `main` 并等待 GitHub Pages 部署后在线实测新版标志与点播。

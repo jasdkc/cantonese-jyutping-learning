@@ -293,7 +293,7 @@ export const LESSONS: Lesson[] = [
         type: "finalCards",
         title: "六个韵尾逐个点听：-m、-n、-ng、-p、-t、-k（上区听韵母本身，下区听例字）",
         finals: ["am", "an", "aang", "ap", "at", "uk"],
-        note: "心 sam1（am）、新 san1（an）、生 saang1（aang）是鼻音韵尾；十 sap6（ap）、失 sat1（at）、六 luk6（uk）是对应的入声韵尾，短促收住。",
+        note: "心 sam1（am）、新 san1（an）、生 saang1（aang）是鼻音韵尾；汁 zap1（ap）、侄 zat6（at）、福 fuk1（uk）是对应的入声韵尾，短促收住。",
       },
       {
         type: "cards",

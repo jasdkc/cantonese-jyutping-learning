@@ -19,6 +19,30 @@ import { ProgressProvider, useProgress } from "./state";
 
 type View = "course" | "practice" | "reference";
 
+const LESSON_KEY = "cantonese-jyutping-learning:lesson:v1";
+
+function loadLessonId(): string {
+  const fallback = LESSONS[0]?.id ?? "l1";
+  try {
+    const saved = localStorage.getItem(LESSON_KEY);
+    if (saved && LESSONS.some((l) => l.id === saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
+// 繁简归一表（覆盖词库全部繁体字 + 常见查询用字），让简体检索可直接命中繁体例字与歌词
+const TRAD = "詩試時錫婦媽蝦誇愛藍國計寶閃攝書孫歡風闊鄭鋸腳寫開學雞則龍廣東謝馬該飯飲點邊幾錢問題靚廳鐵細熱貴夾紛飛羈變萬雲曬講粵語聲韻調懶詞樂聽讀記練習乾";
+const SIMP = "诗试时锡妇妈虾夸爱蓝国计宝闪摄书孙欢风阔郑锯脚写开学鸡则龙广东谢马该饭饮点边几钱问题靓厅铁细热贵夹纷飞羁变万云晒讲粤语声韵调懒词乐听读记练习干";
+const T2S = new Map([...TRAD].map((ch, i) => [ch, SIMP[i] ?? ch]));
+
+function normalizeZh(s: string): string {
+  let out = "";
+  for (const ch of s.trim().toLowerCase()) out += T2S.get(ch) ?? ch;
+  return out;
+}
+
 export function App() {
   return (
     <AudioProvider>
@@ -31,8 +55,16 @@ export function App() {
 
 function Shell() {
   const [view, setView] = useState<View>("course");
-  const [lessonId, setLessonId] = useState(LESSONS[0]?.id ?? "l1");
-  const { slow, toggleSlow, cacheProgress } = usePlayer();
+  const [lessonId, setLessonId] = useState(loadLessonId);
+  const { slow, toggleSlow, cacheProgress, audioLoading } = usePlayer();
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LESSON_KEY, lessonId);
+    } catch {
+      // ignore
+    }
+  }, [lessonId]);
 
   const tabs: { id: View; label: string }[] = [
     { id: "course", label: "课程" },
@@ -75,11 +107,15 @@ function Shell() {
             {slow ? "慢速中" : "慢速"}
           </button>
         </div>
-        {cacheProgress && (
+        {audioLoading ? (
+          <div className="mx-auto max-w-3xl px-3 pb-1.5 text-xs text-[var(--dim)]" role="status">
+            正在后台加载粤语音频数据…
+          </div>
+        ) : cacheProgress ? (
           <div className="mx-auto max-w-3xl px-3 pb-1.5 text-xs text-[var(--dim)]" role="status">
             正在缓存本课音频 {cacheProgress.done}/{cacheProgress.total}，缓存完点读更跟手…
           </div>
-        )}
+        ) : null}
       </header>
 
       <main className="mx-auto max-w-3xl px-3 pb-10">
@@ -421,9 +457,9 @@ function PracticeView() {
   const known = [...itemState.values()].filter((s) => s.status === "known").length;
 
   const entries: { id: QuizMode | "challenge"; title: string; desc: string }[] = [
-    { id: "listen-jp", title: "听音选粤拼", desc: "听读音，从四个粤拼里选对的。干扰项只差声调、长短或韵尾。" },
+    { id: "listen-jp", title: "听音选粤拼", desc: "听题目读音，从四个粤拼里选对的（提交前不放选项读音防泄题，判分后可逐个试听对比）。" },
     { id: "jp-listen", title: "看粤拼选读音", desc: "先自己拼读，再逐个点四条读音试听改选，点『确定』才判对错。" },
-    { id: "tone", title: "声调听辨专项", desc: "专磨 3/6、2/5 两对易混声调。" },
+    { id: "tone", title: "声调听辨专项", desc: "专磨 3/6、2/5 两对易混声调；参考音避开与题干同声韵，只对比音高走向。" },
     { id: "challenge", title: "拼读挑战", desc: "只给粤拼自己读，自评会/不熟；不熟的进复习队列反复出现。" },
   ];
 
@@ -503,13 +539,13 @@ function ReferenceView() {
     ? query.trim().toLowerCase()
     : null;
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeZh(query);
     if (!q) return [];
     return ALL_ITEMS.filter(
       (i) =>
         i.jp.toLowerCase().includes(q) ||
-        i.hanzi.includes(q) ||
-        i.gloss.includes(q),
+        normalizeZh(i.hanzi).includes(q) ||
+        normalizeZh(i.gloss).includes(q),
     ).slice(0, 30);
   }, [query]);
 

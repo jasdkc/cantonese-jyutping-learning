@@ -80,7 +80,10 @@ export function ItemCard({ item, big = false }: { item: Item; big?: boolean }) {
       aria-label={`听 ${item.hanzi} ${item.jp} 的读音`}
       onClick={() => play(item.id)}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") play(item.id);
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          play(item.id);
+        }
       }}
       className={`relative cursor-pointer rounded-[var(--radius)] border bg-[var(--surface)] p-3 text-left transition-colors ${
         playing ? "border-[var(--accent)]" : "border-[var(--border)]"
@@ -268,25 +271,35 @@ export function ToneChart() {
   const { play, playingId } = usePlayer();
   const W = 320;
   const H = 120;
-  const x = (v: number) => 24 + v * (W - 48);
+  const x = (v: number) => 24 + v * (W - 60);
   const y = (v: number) => H - 14 - ((v - 1) / 4) * (H - 28);
   const colors = ["#c93a3a", "#e07b2a", "#b97a0e", "#2f6fed", "#7a4fd0", "#0c7a55"];
+  // 1/2 同终点 y=5，3/5 同终点 y=3，错开标签位置避免重叠
+  const labelOffset: Record<number, [number, number]> = {
+    1: [6, 1],
+    2: [18, 7],
+    3: [6, 1],
+    4: [6, 4],
+    5: [18, 7],
+    6: [6, 4],
+  };
   return (
     <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="六个声调的音高曲线图">
         {[1, 2, 3, 4, 5].map((v) => (
           <g key={v}>
-            <line x1={24} x2={W - 24} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray="3 4" />
+            <line x1={24} x2={x(1)} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeDasharray="3 4" />
             <text x={12} y={y(v) + 4} fontSize="10" fill="var(--dim)">{v}</text>
           </g>
         ))}
         {TONES.map((t, i) => {
           const pts = t.points.map(([px, py]) => `${x(px)},${y(py)}`).join(" ");
           const [lx = 0, ly = 0] = t.points[t.points.length - 1] ?? [];
+          const [dx, dy] = labelOffset[t.tone] ?? [6, 4];
           return (
             <g key={t.tone}>
               <polyline points={pts} fill="none" stroke={colors[i]} strokeWidth="2.5" strokeLinecap="round" />
-              <text x={x(lx) + 6} y={y(ly) + 4} fontSize="12" fontWeight="700" fill={colors[i]}>
+              <text x={x(lx) + dx} y={y(ly) + dy} fontSize="12" fontWeight="700" fill={colors[i]}>
                 {t.tone}
               </text>
             </g>

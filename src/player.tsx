@@ -44,6 +44,7 @@ interface PlayerCtx {
   toggleSlow: () => void;
   preload: (itemIds: string[]) => void;
   cacheProgress: { done: number; total: number } | null;
+  audioLoading: boolean;
 }
 
 const Ctx = createContext<PlayerCtx | null>(null);
@@ -62,11 +63,20 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const queueRef = useRef<string[]>([]);
   const queueTimer = useRef<number | undefined>(undefined);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const playingIdRef = useRef<string | null>(null);
   const [slow, setSlow] = useState(false);
   const slowRef = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
   const [cacheProgress, setCacheProgress] = useState<{ done: number; total: number } | null>(null);
+  const [audioLoading, setAudioLoading] = useState(() => document.readyState !== "complete");
+  const audioLoadingRef = useRef(document.readyState !== "complete");
+  const pendingPreloadRef = useRef<string[] | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+
+  const setPlaying = useCallback((id: string | null) => {
+    playingIdRef.current = id;
+    setPlayingId(id);
+  }, []);
 
   useEffect(() => {
     clearStaleAudioCache();
@@ -94,13 +104,17 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       const audio = audioRef.current;
       const url = ensureUrl(itemId);
       if (!url || !audio) {
-        showToast("这条读音缺失，请刷新页面再试");
+        showToast(
+          audioLoadingRef.current
+            ? "音频正在加载中，请稍后再点"
+            : "这条读音缺失，请刷新页面再试",
+        );
         return;
       }
       retryRef.current = null;
       audio.src = url;
       audio.playbackRate = slowRef.current ? 0.65 : 1;
-      setPlayingId(itemId);
+      setPlaying(itemId);
       audio.play().catch(() => {
         // 失败重试一次（丢弃可能坏掉的缓存，重新解码）
         if (retryRef.current !== itemId) {
@@ -110,20 +124,20 @@ export function AudioProvider({ children }: { children: ReactNode }) {
           cacheRef.current.delete(itemId);
           const fresh = ensureUrl(itemId);
           if (!fresh) {
-            setPlayingId(null);
+            setPlaying(null);
             showToast("播放失败，请刷新页面再试");
             return;
           }
           audio.src = fresh;
           audio.playbackRate = slowRef.current ? 0.65 : 1;
           audio.play().catch(() => {
-            setPlayingId(null);
+            setPlaying(null);
             showToast("播放失败，请刷新页面再试");
           });
         }
       });
     },
-    [ensureUrl, showToast],
+    [ensureUrl, showToast, setPlaying],
   );
 
   const play = useCallback(
@@ -148,6 +162,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   const preload = useCallback(
     (itemIds: string[]) => {
+      pendingPreloadRef.current = itemIds;
       const gen = ++preloadGenRef.current;
       const todo = [...new Set(itemIds)].filter(
         (id) => hasAudio(id) && !cacheRef.current.has(id),
@@ -172,6 +187,22 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     [ensureUrl],
   );
 
+  // 非阻塞音频分片（defer）加载完成后补跑当前课预缓存
+  useEffect(() => {
+    if (!audioLoadingRef.current) return;
+    const onReady = () => {
+      audioLoadingRef.current = false;
+      setAudioLoading(false);
+      if (pendingPreloadRef.current) preload(pendingPreloadRef.current);
+    };
+    if (document.readyState === "complete") {
+      onReady();
+      return;
+    }
+    window.addEventListener("load", onReady, { once: true });
+    return () => window.removeEventListener("load", onReady);
+  }, [preload]);
+
   const toggleSlow = useCallback(() => {
     setSlow((s) => {
       slowRef.current = !s;
@@ -188,12 +219,12 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       if (next) {
         queueTimer.current = window.setTimeout(() => playInternal(next), 420);
       } else {
-        setPlayingId(null);
+        setPlaying(null);
       }
     };
     const onError = () => {
       // src 加载错误：若还没重试过，重新解码重试
-      const id = playingId;
+      const id = playingIdRef.current;
       if (id && retryRef.current !== id && hasAudio(id)) {
         retryRef.current = id;
         const stale = cacheRef.current.get(id);
@@ -202,8 +233,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         const fresh = ensureUrl(id);
         if (!fresh) return;
         audio.src = fresh;
+        audio.playbackRate = slowRef.current ? 0.65 : 1;
         audio.play().catch(() => {
-          setPlayingId(null);
+          setPlaying(null);
           showToast("播放失败，请刷新页面再试");
         });
       }
@@ -214,10 +246,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
-  }, [playingId, ensureUrl, showToast, playInternal]);
+  }, [ensureUrl, showToast, playInternal, setPlaying]);
 
   return (
-    <Ctx.Provider value={{ play, playSequence, playingId, slow, toggleSlow, preload, cacheProgress }}>
+    <Ctx.Provider value={{ play, playSequence, playingId, slow, toggleSlow, preload, cacheProgress, audioLoading }}>
       {children}
       <audio ref={audioRef} preload="auto" className="hidden" />
       {toast && (

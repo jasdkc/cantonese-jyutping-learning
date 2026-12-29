@@ -17,6 +17,15 @@ export interface ItemState {
   status: "learning" | "known";
   correct: number;
   wrong: number;
+  /** 是否在复习队列：答错或手动标不熟时置 true，标已会时置 false */
+  needsReview?: boolean;
+}
+
+/** 某条目当前是否应在复习队列（兼容旧版无 needsReview 字段的 localStorage） */
+export function isInReview(st: ItemState): boolean {
+  if (st.status === "known") return false;
+  if (typeof st.needsReview === "boolean") return st.needsReview;
+  return st.wrong > 0 || (st.correct === 0 && st.wrong === 0);
 }
 
 export interface LessonState {
@@ -44,7 +53,8 @@ function loadProgress(): StoredProgress {
         typeof i?.itemId === "string" &&
         (i.status === "learning" || i.status === "known") &&
         Number.isFinite(i.correct) &&
-        Number.isFinite(i.wrong),
+        Number.isFinite(i.wrong) &&
+        (i.needsReview === undefined || typeof i.needsReview === "boolean"),
     );
     const lessons = (Array.isArray(parsed.lessons) ? parsed.lessons : []).filter(
       (l): l is LessonState =>
@@ -101,10 +111,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const mark = useCallback((itemId: string, status: "learning" | "known") => {
     setProgress((p) => {
+      const needsReview = status === "learning";
       const existing = p.items.find((i) => i.itemId === itemId);
       const items = existing
-        ? p.items.map((i) => (i.itemId === itemId ? { ...i, status } : i))
-        : [...p.items, { itemId, status, correct: 0, wrong: 0 }];
+        ? p.items.map((i) => (i.itemId === itemId ? { ...i, status, needsReview } : i))
+        : [...p.items, { itemId, status, correct: 0, wrong: 0, needsReview }];
       return { ...p, items };
     });
   }, []);
@@ -121,6 +132,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
                   wrong: i.wrong + (correct ? 0 : 1),
                   // 答错回到复习队列；答对不自动改已会状态，避免误判
                   status: correct ? i.status : ("learning" as const),
+                  needsReview: correct ? i.needsReview : true,
                 }
               : i,
           )
@@ -131,6 +143,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
               status: "learning" as const,
               correct: correct ? 1 : 0,
               wrong: correct ? 0 : 1,
+              needsReview: !correct,
             },
           ];
       return { ...p, items };
@@ -157,10 +170,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const resetPractice = useCallback(() => {
     setProgress((p) => ({
-      // 复习队列 = status 为 learning 的条目，整条删掉；已会保留只清计数
+      // 复习队列 = 非已会条目，整条删掉；已会保留只清计数
       items: p.items
         .filter((i) => i.status === "known")
-        .map((i) => ({ ...i, correct: 0, wrong: 0 })),
+        .map((i) => ({ ...i, correct: 0, wrong: 0, needsReview: false })),
       // 课程完成状态保留，只清课后小练习成绩
       lessons: p.lessons.map((l) => ({ ...l, quizBest: 0, quizTotal: 0 })),
     }));

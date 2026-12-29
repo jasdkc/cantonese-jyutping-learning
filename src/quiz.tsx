@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import { ITEM_BY_ID, SYLLABLES, TONES, parseSyllable, type Item } from "./course/items";
+import { ITEM_BY_ID, LINES, SYLLABLES, TONES, WORDS, parseSyllable, type Item } from "./course/items";
 import { EqBars, Jp } from "./components";
 import { usePlayer } from "./player";
-import { useProgress } from "./state";
+import { isInReview, useProgress } from "./state";
 
 export type QuizMode = "listen-jp" | "jp-listen" | "tone";
 
@@ -76,18 +76,21 @@ export function explainDiff(correct: Item, chosen: Item): string {
   }
 }
 
-/** 找教学性干扰项：优先只差一个特征的音节 */
+/** 找教学性干扰项：严格同类型（单字对单字、词对词、句对句），优先只差一个特征或音节数接近 */
 function distractors(target: Item, pool: Item[], n: number): Item[] {
   const rank: Record<string, number> = {
     tone: 0, "aa-a": 1, coda: 2, aspiration: 3, initial: 4, final: 5, other: 6,
   };
-  const candidates = pool.filter((i) => i.id !== target.id);
+  const targetSyls = target.jp.split(" ").length;
+  const candidates = pool.filter(
+    (i) => i.id !== target.id && i.kind === target.kind && !i.lazyOnly,
+  );
   const scored = candidates.map((i) => ({
     item: i,
     score:
-      target.kind === "syllable" && i.kind === "syllable"
+      target.kind === "syllable"
         ? (rank[diffKind(target.jp, i.jp)] ?? 6)
-        : 6,
+        : Math.abs(i.jp.split(" ").length - targetSyls),
   }));
   const byScore = new Map<number, Item[]>();
   for (const s of scored) {
@@ -96,7 +99,8 @@ function distractors(target: Item, pool: Item[], n: number): Item[] {
     byScore.set(s.score, list);
   }
   const out: Item[] = [];
-  for (let score = 0; score <= 6 && out.length < n; score++) {
+  for (const score of [...byScore.keys()].sort((a, b) => a - b)) {
+    if (out.length >= n) break;
     out.push(...shuffle(byScore.get(score) ?? []));
   }
   return out.slice(0, n);
@@ -112,8 +116,10 @@ function buildQuestions(poolIds: string[], count: number, modes: QuizMode[]): Qu
   const pool = poolIds
     .map((id) => ITEM_BY_ID[id])
     .filter((i): i is Item => Boolean(i));
-  // 干扰项池：题池 + 全部音节（保证能找到只差一个特征的干扰项）
-  const distractorPool = [...new Map([...pool, ...SYLLABLES].map((i) => [i.id, i])).values()];
+  // 同类型干扰项池：单音节/日常词/歌词句各自有完整候选，不会跨类型混抽
+  const distractorPool = [
+    ...new Map([...pool, ...SYLLABLES, ...WORDS, ...LINES].map((i) => [i.id, i])).values(),
+  ];
   const targets = shuffle(pool).slice(0, Math.min(count, pool.length));
   return targets.map((target, idx) => {
     const mode = modes[idx % modes.length] as QuizMode;
@@ -139,10 +145,12 @@ export function QuizSession({
   const { play, playingId } = usePlayer();
   const { recordAnswer } = useProgress();
   const [round, setRound] = useState(0);
+  const poolKey = poolIds.join(",");
+  const modesKey = modes.join(",");
   const questions = useMemo(
     () => buildQuestions(poolIds, count, modes),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [round],
+    [round, poolKey, count, modesKey],
   );
   const [index, setIndex] = useState(0);
   // selected 只是「试听后暂选」；submitted 才是判分。两者必须分开：
@@ -160,17 +168,26 @@ export function QuizSession({
   const answered = submitted;
   const correctId = q.mode === "tone" ? String(parseSyllable(q.target.jp).tone) : q.target.id;
   const isCorrect = submitted && selected === correctId;
+  // 声调听辨参考音避开与题干同声韵（考 si 用 fu 作参考，考 fu 等用 si 作参考），防同录音配对
+  const toneRefBase = q.target.id.replace(/[1-6]$/, "") === "si" ? "fu" : "si";
+  const toneRefId = (tone: number) => `${toneRefBase}${tone}`;
 
   const start = () => {
     setStarted(true);
     if (q.mode !== "jp-listen") play(q.target.id);
   };
 
-  /** 点选项卡片：只试听 + 高亮选中，可反复改选；绝不判分、不记录。
-   *  判分后点卡片仍可试听对比，但不再改变选中与判分结果。 */
-  const preview = (id: string, audioId: string) => {
-    if (!submittedRef.current) setSelected(id);
-    play(audioId);
+  /** 点选项卡片：
+   *  - 提交前只选中，绝不判分、不记录；「听音选粤拼」提交前不放选项读音防泄题，
+   *    「看粤拼选读音」与「声调听辨（异声韵参考音）」可先试听改选。
+   *  - 判分后所有模式点选项卡片均可试听对比，但不再改变选中与判分结果。 */
+  const preview = (id: string, audioId: string, playBeforeSubmit = true) => {
+    if (!submittedRef.current) {
+      setSelected(id);
+      if (playBeforeSubmit) play(audioId);
+    } else {
+      play(audioId);
+    }
   };
 
   /** 点「确定」才判分，且每题只记录一次。 */
@@ -261,12 +278,14 @@ export function QuizSession({
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]">
         <div
           className="h-full bg-[var(--accent)] transition-all"
-          style={{ width: `${(index / questions.length) * 100}%` }}
+          style={{ width: `${((index + (answered ? 1 : 0)) / questions.length) * 100}%` }}
         />
       </div>
 
       <p className="mt-3 text-center text-sm text-[var(--dim)]">
-        点卡片先听，可反复试听改选；点『确定』才判对错
+        {q.mode === "listen-jp" && "听上方题目读音，点选对应粤拼；点『确定』判对错，判分后可点各选项听读音对比"}
+        {q.mode === "jp-listen" && "点卡片试听读音，可反复试听改选；点『确定』才判对错"}
+        {q.mode === "tone" && "听上方题目读音，可点下方声调听参考音对比并选中；点『确定』才判对错"}
       </p>
 
       {q.mode === "listen-jp" && (
@@ -308,6 +327,8 @@ export function QuizSession({
         <div className="mt-4 grid grid-cols-3 gap-2">
           {TONES.map((t) => {
             const id = String(t.tone);
+            const refId = toneRefId(t.tone);
+            const refItem = ITEM_BY_ID[refId];
             const state = !answered
               ? id === selected
                 ? "bg-[var(--accent-soft)] outline outline-2 outline-[var(--accent)]"
@@ -324,17 +345,17 @@ export function QuizSession({
                 aria-pressed={!answered && id === selected}
                 aria-label={
                   answered
-                    ? `试听 ${t.tone} 调 ${t.name} 例字读音`
-                    : `试听并选中 ${t.tone} 调 ${t.name}`
+                    ? `试听 ${t.tone} 调 ${t.name} 参考音 ${refItem?.hanzi ?? ""} ${refId}`
+                    : `听 ${t.tone} 调参考音 ${refItem?.hanzi ?? ""} ${refId} 并选中 ${t.tone} 调`
                 }
-                onClick={() => preview(id, t.exampleId)}
+                onClick={() => preview(id, refId, true)}
                 className={`rounded-lg py-3 ${state}`}
               >
                 <span className="text-2xl font-bold">{t.tone}</span>
                 <span className="block text-xs">{t.name} · {t.contour}</span>
                 <span className="mt-0.5 block text-xs">
-                  {playingId === t.exampleId ? <EqBars /> : "🔊"}
-                  {!answered && id === selected ? " 已选中" : ""}
+                  {playingId === refId ? <EqBars /> : "🔊"} 参考 {refItem?.hanzi ?? ""}
+                  {!answered && id === selected ? " · 已选" : ""}
                 </span>
               </button>
             );
@@ -363,14 +384,17 @@ export function QuizSession({
                       ? `试听粤拼 ${opt.jp} 的读音`
                       : `试听读音 ${"ABCD"[i]}`
                     : q.mode === "listen-jp"
-                      ? `试听并选中粤拼 ${opt.jp}`
+                      ? `选中粤拼 ${opt.jp}`
                       : `试听并选中读音 ${"ABCD"[i]}`
                 }
-                onClick={() => preview(opt.id, opt.id)}
+                onClick={() => preview(opt.id, opt.id, q.mode !== "listen-jp")}
                 className={`rounded-lg px-3 py-3.5 text-center ${state}`}
               >
                 {q.mode === "listen-jp" ? (
-                  <Jp jp={opt.jp} className="text-xl font-bold" />
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <Jp jp={opt.jp} className="text-xl font-bold" />
+                    {answered && (playingId === opt.id ? <EqBars /> : <span className="text-xs">🔊</span>)}
+                  </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2 text-lg font-medium">
                     {playingId === opt.id ? <EqBars /> : "🔊"} 读音 {"ABCD"[i]}
@@ -388,7 +412,7 @@ export function QuizSession({
                 )}
                 {!answered && opt.id === selected && (
                   <span className="mt-0.5 block text-xs font-medium text-[var(--accent)]">
-                    已选中，可继续试听改选
+                    {q.mode === "listen-jp" ? "已选中，点『确定』判对错" : "已选中，可继续试听改选"}
                   </span>
                 )}
               </button>
@@ -516,23 +540,45 @@ export function Challenge() {
     const out: Item[] = [];
     for (const [id, st] of itemState) {
       const item = ITEM_BY_ID[id];
-      if (!item) continue;
-      const explicit = st.correct === 0 && st.wrong === 0;
-      if (st.status === "learning" && (explicit || st.wrong >= st.correct) && st.wrong + (explicit ? 1 : 0) > 0) {
-        out.push(item);
-      }
+      if (!item || item.lazyOnly) continue;
+      if (isInReview(st)) out.push(item);
     }
     return out;
   }, [itemState]);
 
-  const start = () => {
-    const seen = new Set(itemState.keys());
-    const fresh = shuffle(
-      Object.values(ITEM_BY_ID).filter((i) => !seen.has(i.id) && i.kind !== "line" && !i.lazyOnly),
+  const practicePool = useMemo(
+    () => Object.values(ITEM_BY_ID).filter((i) => !i.lazyOnly),
+    [],
+  );
+
+  const nextDeckSize = useMemo(() => {
+    const reviewIds = new Set(reviewQueue.map((i) => i.id));
+    const remaining = practicePool.filter(
+      (i) => !reviewIds.has(i.id) && itemState.get(i.id)?.status !== "known",
     );
-    const lines = shuffle(Object.values(ITEM_BY_ID).filter((i) => i.kind === "line" && !seen.has(i.id)));
-    const cards = [...shuffle(reviewQueue), ...fresh, ...lines].slice(0, 15);
-    setDeck(cards.length ? cards : shuffle(Object.values(ITEM_BY_ID)).slice(0, 15));
+    const total = reviewQueue.length + remaining.length;
+    return Math.min(15, total > 0 ? total : practicePool.length);
+  }, [reviewQueue, practicePool, itemState]);
+
+  const start = () => {
+    const reviewIds = new Set(reviewQueue.map((i) => i.id));
+    const unseen = shuffle(
+      practicePool.filter((i) => !itemState.has(i.id) && i.kind !== "line"),
+    );
+    const learningOther = shuffle(
+      practicePool.filter((i) => {
+        const st = itemState.get(i.id);
+        return i.kind !== "line" && st && st.status !== "known" && !reviewIds.has(i.id);
+      }),
+    );
+    const lines = shuffle(
+      practicePool.filter((i) => {
+        const st = itemState.get(i.id);
+        return i.kind === "line" && st?.status !== "known" && !reviewIds.has(i.id);
+      }),
+    );
+    const cards = [...shuffle(reviewQueue), ...unseen, ...learningOther, ...lines].slice(0, 15);
+    setDeck(cards.length ? cards : shuffle(practicePool).slice(0, 15));
     setIndex(0);
     setRevealed(false);
     setKnownCount(0);
@@ -552,7 +598,7 @@ export function Challenge() {
           onClick={start}
           className="mt-3 w-full rounded-lg bg-[var(--accent)] py-3 font-medium text-[var(--on-accent)]"
         >
-          开始拼读挑战（15 张）
+          开始拼读挑战（{nextDeckSize} 张）
         </button>
       </div>
     );

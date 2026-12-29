@@ -22,6 +22,7 @@ ngau4 同理切掉 ng 声母——懶音的本质就是声母脱落。
 
 用法：
     pip install edge-tts          # 一次性安装合成工具（需联网）
+    python3 scripts/generate-audio.py --unpack     # 从仓库分片解出 audio-raw/*.mp3（新环境先解包，或运行 --only 时自动解包缺失条目）
     python3 scripts/generate-audio.py              # 重生成可合成条目 + 打包
     python3 scripts/generate-audio.py --only si1 gwong2   # 只重录指定条目后打包
     python3 scripts/generate-audio.py --pack-only audio-raw  # 不合成，只把已有 mp3 打包
@@ -35,6 +36,7 @@ base64 文本分片 assets/audio-data-*.js，脚本会自动更新 index.html �
 import argparse
 import base64
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -42,6 +44,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "scripts" / "audio-manifest.json"
+AUDIO_TS_PATH = ROOT / "src" / "course" / "audio.ts"
 ASSETS = ROOT / "assets"
 INDEX_HTML = ROOT / "index.html"
 SHARD_TARGET_BYTES = 300_000  # 每分片约 300KB 文本
@@ -53,10 +56,37 @@ RATE = "-10%"
 DERIVED = {"o5": ("ngo5", 0.145), "aa4": ("ngaa4", 0.09), "au4": ("ngau4", 0.09)}
 # 无法直接合成、mp3 随仓库提交的条目（真人录音/音段拼接/韵母切分/变调派生，见上）
 SPECIAL_IDS = {"deu6", "lem2", "gep6", "pet6", "oet6", "a6", "m5"}
+SHARD_ENTRY_RE = re.compile(r'^\s*"([^"]+)":\s*"([A-Za-z0-9+/=]+)",?\s*$')
 
 
 def load_manifest() -> dict:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+def read_audio_version() -> str:
+    if AUDIO_TS_PATH.exists():
+        m = re.search(r"AUDIO_VERSION\s*=\s*(\d+)", AUDIO_TS_PATH.read_text(encoding="utf-8"))
+        if m:
+            return m.group(1)
+    return "1"
+
+
+def unpack(mp3_dir: Path, overwrite: bool = False) -> int:
+    """从仓库已提交的 assets/audio-data-*.js 解包 mp3 到 mp3_dir，
+    让新环境可以直接跑 --only 加词或保留特殊/切分条目而不报错。"""
+    mp3_dir.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for shard in sorted(ASSETS.glob("audio-data-*.js")):
+        for line in shard.read_text(encoding="utf-8").splitlines():
+            m = SHARD_ENTRY_RE.match(line)
+            if not m:
+                continue
+            item_id, b64 = m.group(1), m.group(2)
+            out = mp3_dir / f"{item_id}.mp3"
+            if overwrite or not out.exists() or out.stat().st_size == 0:
+                out.write_bytes(base64.b64decode(b64))
+                count += 1
+    return count
 
 
 def synthesize(text: str, out: Path) -> None:
@@ -135,8 +165,9 @@ def pack(mp3_dir: Path, manifest: dict) -> list[Path]:
     end_marker = "<!-- audio-data:end -->"
     if start_marker not in html or end_marker not in html:
         raise SystemExit("index.html 缺少 audio-data 标记，无法同步分片引用")
+    audio_ver = read_audio_version()
     scripts = "\n".join(
-        f'    <script src="./assets/{p.name}"></script>' for p in written
+        f'    <script src="./assets/{p.name}?v={audio_ver}" defer></script>' for p in written
     )
     head, rest = html.split(start_marker, 1)
     _, tail = rest.split(end_marker, 1)
@@ -152,15 +183,29 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", metavar="ID", help="只重录指定条目")
     parser.add_argument("--pack-only", metavar="DIR",
                         help="不合成，只把该目录里的 <id>.mp3 打包")
+    parser.add_argument("--unpack", nargs="?", const="audio-raw", metavar="DIR",
+                        help="从 assets/audio-data-*.js 解包 mp3 到指定目录（默认 audio-raw）后退出")
+    parser.add_argument("--force", action="store_true", help="配合 --unpack 强制覆盖已有 mp3")
     parser.add_argument("--no-trim", action="store_true", help="不裁首尾静音")
     args = parser.parse_args()
+
+    if args.unpack:
+        out_dir = Path(args.unpack)
+        if not out_dir.is_absolute():
+            out_dir = ROOT / out_dir
+        n = unpack(out_dir, overwrite=args.force)
+        print(f"解包完成：写入 {n} 条 mp3 到 {out_dir}")
+        return
 
     manifest = load_manifest()
     if args.pack_only:
         mp3_dir = Path(args.pack_only)
     else:
         mp3_dir = ROOT / "audio-raw"
-        mp3_dir.mkdir(exist_ok=True)
+        # 自动从仓库现有分片补齐 audio-raw 里缺失的 mp3（特别是特殊条目和 --only 外的条目）
+        seeded = unpack(mp3_dir, overwrite=False)
+        if seeded:
+            print(f"已从现有分片补齐 {seeded} 条 mp3 到 {mp3_dir}")
         todo = args.only or list(manifest)
         unknown = [i for i in todo if i not in manifest]
         if unknown:
@@ -175,7 +220,7 @@ def main() -> None:
                     if not args.no_trim:
                         trim_silence(src)
                 if not shutil.which("ffmpeg"):
-                    raise SystemExit("派生 o5 需要 ffmpeg")
+                    raise SystemExit(f"派生 {item_id} 需要 ffmpeg")
                 result = subprocess.run(
                     ["ffmpeg", "-y", "-v", "error", "-i", str(src),
                      "-af", f"atrim=start={cut},asetpts=PTS-STARTPTS,"
