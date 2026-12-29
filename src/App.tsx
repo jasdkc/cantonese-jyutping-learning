@@ -622,7 +622,9 @@ function ReferenceView() {
             {section === "tones" && <ToneChart />}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
-            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；读音为预生成的香港粤语音频，韵母单独音从例字录音切出。掉 deu6 为真人录音（Lingua Libre 录音者 Justinrleung，CC BY-SA 4.0）；舔、夾、坺、oet6、a6 由同一香港语音的音段拼接，卡片上注明。
+            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；常规例字/词/歌词为预生成香港粤语音频，56 个韵母单独音及掉 deu6、舔 lem2、夾 gep6、錫 sik3 采用
+            <a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noreferrer" className="underline">《粵音資料集叢》</a>
+            香港真人原生录音（CC BY 4.0，署名「粵音資料集叢」）；a、et、oet 及坺 pet6、oet6、a6 由同一真人发音人音段拼接，卡片上注明。
           </p>
           <div className="mt-8 border-t border-[var(--border)] pt-4">
             <div className="mb-4">

@@ -14,14 +14,15 @@
   正常/慢速两档，当前课音频后台预解码缓存。不用设备端语音合成，
   不会读成普通话。
 - **韵母单独音**：59 张韵母卡都是两个大点击区——上区只播韵母本身
-  （从例字录音切出的韵母段，带例字声调），下区播例字整字，
+  （其中 56 个为《粵音資料集叢》CC BY 4.0 香港真人原生零声母录音，带例字声调、
+  非整字硬切；a/et/oet 由同一真人发音人音段拼接），下区播例字整字，
   不用自己从整字里拆分推断韵母读音。
 - **香港懶音对照**：n/l 不分、ng- 脱落、gw/kw 圆唇脱落、自成音节 ng→m
   四种现象共 10 组标准音 vs 懶音 A/B 对照卡，可分别点听或对比播放；
   教学以标准音为准，懶音只需听懂。
-- 6 条口语/边缘韵母（eu、em、ep、et、oet、a）香港合成语音读不出其
-  口语读法：掉 deu6 用真人录音（Lingua Libre，CC BY-SA 4.0，见下），
-  舔、夾、坺、oet6、a6 由同一香港语音的音段拼接，卡片标注「音段拼接」。
+- 6 条口语/边缘韵母（eu、em、ep、et、oet、a）与 `sik3` 錫香港合成语音读不出
+  对应读法：掉 deu6、舔 lem2、夾 gep6、錫 sik3 采用《粵音資料集叢》（CC BY 4.0）
+  香港真人原生录音；坺 pet6、oet6、a6 由同一真人发音人音段拼接，卡片标注「真人音段拼接」。
 - **练习**：听音选粤拼、看粤拼选读音、声调听辨、拼读挑战。
   选择题两步操作且防泄题——全部点「确定」才判对错，判分后可点各选项试听对比；
   其中「看粤拼选读音」提交前可反复试听改选，「听音选粤拼」提交前只选中不放
@@ -90,22 +91,22 @@ bun run typecheck   # 可选
 ```bash
 pip install edge-tts                 # 一次性；合成需联网
 python3 scripts/generate-audio.py --unpack               # 从仓库分片解出 audio-raw/*.mp3
-python3 scripts/generate-audio.py    # 全量重生成并打包
+python3 scripts/generate-audio.py --fetch-jyutnet        # 从《粵音資料集叢》拉取/重建 59 条韵母与真人特殊条目并打包
+python3 scripts/generate-audio.py    # 全量重生成可合成条目并打包
 python3 scripts/generate-audio.py --only si1 gwong2      # 只重录指定条目（会自动从分片补齐其余 mp3）
 python3 scripts/generate-audio.py --pack-only audio-raw  # 只打包已有 mp3
 ```
 
-- 主体引擎：Microsoft Edge TTS，香港粤语具名语音 `zh-HK-HiuGaaiNeural`，
+- 常规例字/词/歌词：Microsoft Edge TTS 香港粤语具名语音 `zh-HK-HiuGaaiNeural`，
   语速 `-10%`；合成文本与卡片汉字逐条一致（见 `scripts/audio-manifest.json`）。
-- 韵母单独音（`final-<韵母>` 59 条）从例字整字录音切出韵母段。
+- 56 条韵母单独音（`final-<韵母>`）及掉 deu6、舔 lem2、夾 gep6、錫 sik3 为真人原生录音：
+  来自 [《粵音資料集叢》粵音音節錄音檔 (`jyutnet/jyutnet-cantonese-syllables`)](https://github.com/jyutnet/jyutnet-cantonese-syllables)
+  发音人 `kt`（土生香港人），许可 **CC BY 4.0**，裁剪静音与响度归一化后使用；
+  再分发请保留署名「粵音資料集叢」与 CC BY 4.0 许可说明。
+- a/et/oet 及其例字 a6/pet6/oet6 由同一位真人发音人 `kt` 的原生音段可复现拼接
+  （`generate-audio.py --fetch-jyutnet` 自动生成），卡片标注「真人音段拼接」。
 - 懶音派生：o5/aa4/au4 由标准音剪掉 ng 声母得到（脚本自动处理），
   m5 由 m4 变调派生。
-- deu6 掉为真人录音：Lingua Libre 项目录音者 Justinrleung 的
-  `LL-Q9186 (yue)-Justinrleung-掉.wav`，许可 CC BY-SA 4.0，裁剪与响度
-  归一化后使用；再分发请保留此署名与相同许可。
-- lem2/gep6/pet6/oet6/a6 由同一香港语音的音段拼接（ɛ 元音取自謝/寫，
-  声母与韵尾取自同语音例字），页面标注「音段拼接」。
-  以上特殊条目无法一键重合成，mp3 随仓库分片提交，脚本会保留已有文件。
 - 中间产物 mp3 在 `audio-raw/`（已 gitignore）；装有 ffmpeg 时自动裁首尾静音。
 - 打包后脚本会自动更新 `index.html` 里的分片引用，提交 `assets/audio-data-*.js`
   和 `index.html` 即可。

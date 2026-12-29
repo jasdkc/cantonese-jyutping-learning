@@ -385,8 +385,9 @@ export function InitialsTable() {
 }
 
 /**
- * 韵母卡：两个大点击区——上区只播韵母单独音（从例字录音切出的韵母段，
- * 带例字声调），下区播例字整字。不用自己拆分推断韵母读音。
+ * 韵母卡：两个大点击区——上区只播韵母本身（56 个为《粵音資料集叢》
+ * 香港真人原生零声母录音，a/et/oet 为同源真人音段拼接，带例字声调），
+ * 下区播例字整字。不用自己从整字里拆分推断韵母读音。
  */
 export function FinalCard({ final }: { final: string }) {
   const { play, playingId } = usePlayer();
@@ -457,12 +458,13 @@ export function FinalsTable({ nuclei }: { nuclei?: string[] }) {
         </div>
       ))}
       <p className="text-xs leading-relaxed text-[var(--dim)]">
-        每张卡上半区是韵母单独音（从例字录音切出的韵母段，带例字声调，标注在卡上），
+        每张卡上半区是韵母单独音（其中 56 个为《粵音資料集叢》香港真人原生零声母录音，
+        非整字硬切，带例字声调标注在卡上；a、et、oet 由同一真人发音人音段拼接），
         下半区是例字整字读音。官方口径共 58 个韵母（1993 年 56 个，2018 年新增 a
         与 oet）；其中 en 只有韵母格、没有例字音节，m、ng 为鼻音自成音节、官方单列。
         本表列有例字的 57 个韵母加 m、ng 共 59 格；en、um、up 没有对应音节，不列卡。
-        掉 deu6 是真人录音（Lingua Libre，CC BY-SA 4.0）；舔、夾、坺、oet6、a6
-        由同一香港语音的音段拼接，卡片上注明。
+        掉 deu6、舔 lem2、夾 gep6、錫 sik3 采用《粵音資料集叢》（CC BY 4.0）真人录音；
+        坺 pet6、oet6、a6 由同一真人发音人音段拼接，卡片上注明。
       </p>
     </div>
   );
