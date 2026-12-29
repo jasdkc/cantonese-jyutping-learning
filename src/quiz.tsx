@@ -142,7 +142,7 @@ export function QuizSession({
   onFinish?: (score: number, total: number) => void;
   finishLabel?: string;
 }) {
-  const { play, playingId } = usePlayer();
+  const { play, playSequence, playingId } = usePlayer();
   const { recordAnswer } = useProgress();
   const [round, setRound] = useState(0);
   const poolKey = poolIds.join(",");
@@ -457,6 +457,23 @@ export function QuizSession({
           ) : chosenItem ? (
             <span>✗ {explainDiff(q.target, chosenItem)}</span>
           ) : null}
+          {!isCorrect && (() => {
+            const compareChosenId =
+              q.mode === "tone" && selected
+                ? `${q.target.id.replace(/[1-6]$/, "")}${selected}`
+                : chosenItem?.id;
+            const compareChosen = compareChosenId ? ITEM_BY_ID[compareChosenId] : undefined;
+            if (!compareChosen || compareChosen.id === q.target.id) return null;
+            return (
+              <button
+                type="button"
+                onClick={() => playSequence([q.target.id, compareChosen.id])}
+                className="mt-2.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 text-sm font-medium"
+              >
+                ▶ 对比听：正确 {q.target.jp} → 你选的 {compareChosen.jp}
+              </button>
+            );
+          })()}
           <button
             type="button"
             onClick={next}
@@ -529,7 +546,7 @@ export function ResetPracticeRecords() {
 
 /** 拼读挑战：只给粤拼自己读，揭示后自评；不熟的进复习队列反复出现 */
 export function Challenge() {
-  const { play, playingId } = usePlayer();
+  const { play, playSequence, playingId } = usePlayer();
   const { itemState, mark, recordAnswer } = useProgress();
   const [deck, setDeck] = useState<Item[] | null>(null);
   const [index, setIndex] = useState(0);

@@ -4,7 +4,7 @@
 export type Block =
   | { type: "text"; title?: string; body: string[] }
   | { type: "hero"; itemId: string; caption: string }
-  | { type: "cards"; title?: string; itemIds: string[]; note?: string }
+  | { type: "cards"; title?: string; itemIds: string[]; note?: string; sequenceLabel?: string }
   | { type: "contrast"; title?: string; pairs: [string, string][]; note?: string }
   | { type: "tones" }
   | { type: "initials" }
@@ -96,6 +96,7 @@ export const LESSONS: Lesson[] = [
         type: "cards",
         title: "换一组 fu 再听一遍",
         itemIds: ["fu1", "fu2", "fu3", "fu4", "fu5", "fu6"],
+        sequenceLabel: "1→6 顺听",
       },
       {
         type: "text",
@@ -106,13 +107,16 @@ export const LESSONS: Lesson[] = [
       },
       {
         type: "cards",
+        title: "入声三调对比：sik1 / sik3 / sik6",
         itemIds: ["sik1", "sik3", "sik6"],
+        sequenceLabel: "1→3→6 连听",
         note: "sik1 色（高）、sik3 錫（中）、sik6 食（低）——韵尾 -k 一收，声音立刻停住，这就是入声。",
       },
       {
         type: "cards",
         title: "入声韵尾 -p / -t / -k，逐个点听",
         itemIds: ["sap6", "baat3", "luk6"],
+        sequenceLabel: "三连听",
         note: "十 sap6 收 -p（双唇闭合）、八 baat3 收 -t（舌尖抵齿龈）、六 luk6 收 -k（舌根抬起）。三个都是短促戛然而止，第 5 课细讲。",
       },
     ],
@@ -299,12 +303,14 @@ export const LESSONS: Lesson[] = [
         type: "cards",
         title: "三联对比：三 / 山 / 生",
         itemIds: ["saam1", "saan1", "saang1"],
+        sequenceLabel: "三连听",
         note: "saam1 三：双唇闭合收 -m。saan1 山：舌尖抵上齿龈收 -n。saang1 生：舌根抬起收 -ng，嘴巴不闭。",
       },
       {
         type: "cards",
         title: "再来一组短 a 的",
         itemIds: ["sam1", "san1", "zang1"],
+        sequenceLabel: "三连听",
         note: "心 sam1、新 san1、增 zang1。普通话背景者最容易把 -m 读成 -n，记住：-m 收尾时嘴唇是闭上的。",
       },
       {
@@ -324,6 +330,7 @@ export const LESSONS: Lesson[] = [
         type: "cards",
         title: "入声三兄弟",
         itemIds: ["sap6", "baat3", "luk6"],
+        sequenceLabel: "三连听",
         note: "十 sap6、八 baat3、六 luk6——数字里就藏着三个入声韵尾。",
       },
     ],

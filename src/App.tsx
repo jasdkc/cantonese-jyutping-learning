@@ -8,10 +8,14 @@ import {
   InitialsTable,
   ItemCard,
   ItemCardById,
+  JyutpingAnalyzer,
   LazyContrast,
   LineCard,
+  MaskProvider,
   ToneChart,
   WordCard,
+  analyzeJyutpingQuery,
+  useMask,
 } from "./components";
 import { Challenge, QuizSession, ResetPracticeRecords, type QuizMode } from "./quiz";
 import { AudioProvider, usePlayer } from "./player";
@@ -186,11 +190,21 @@ function CourseView({
   const { preload } = usePlayer();
   const lesson = LESSONS.find((l) => l.id === lessonId) ?? (LESSONS[0] as Lesson);
   const lessonIndex = LESSONS.findIndex((l) => l.id === lesson.id);
+  // 第 6 课（日常词拼读实战）默认遮住汉字，强迫先按粤拼拼读再点卡揭晓；其余课可手动切换自测
+  const [hideHanzi, setHideHanzi] = useState(lesson.id === "l6");
+  const [maskEpoch, setMaskEpoch] = useState(0);
+
+  useEffect(() => {
+    setHideHanzi(lesson.id === "l6");
+    setMaskEpoch((n) => n + 1);
+  }, [lesson.id]);
 
   useEffect(() => {
     preload(lessonAudioIds(lesson));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id]);
+
+  const showMaskToggle = lesson.id !== "l7";
 
   return (
     <div>
@@ -257,16 +271,44 @@ function CourseView({
         </ol>
       )}
 
-      <p className="mb-4 rounded-lg bg-[var(--accent-soft)] px-3 py-2.5 text-sm leading-relaxed">
-        <strong>本课目标：</strong>
-        {lesson.goal}
-      </p>
-
-      <div className="space-y-5">
-        {lesson.blocks.map((block, i) => (
-          <BlockView key={i} block={block} />
-        ))}
+      <div className="mb-4 rounded-lg bg-[var(--accent-soft)] px-3 py-2.5 text-sm leading-relaxed">
+        <p>
+          <strong>本课目标：</strong>
+          {lesson.goal}
+        </p>
+        {showMaskToggle && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--accent)]/20 pt-2">
+            <span className="text-xs text-[var(--dim)]">
+              {hideHanzi
+                ? "已遮住汉字：先看粤拼自己拼，点卡片揭晓并听读音"
+                : "复习时可遮住汉字，强迫自己看粤拼拼读"}
+            </span>
+            <button
+              type="button"
+              aria-pressed={hideHanzi}
+              onClick={() => {
+                setHideHanzi((h) => !h);
+                setMaskEpoch((n) => n + 1);
+              }}
+              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium ${
+                hideHanzi
+                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                  : "bg-[var(--surface)] text-[var(--text)]"
+              }`}
+            >
+              {hideHanzi ? "显示全部汉字" : "遮住汉字自测"}
+            </button>
+          </div>
+        )}
       </div>
+
+      <MaskProvider hideHanzi={hideHanzi} maskEpoch={maskEpoch}>
+        <div className="space-y-5">
+          {lesson.blocks.map((block, i) => (
+            <BlockView key={i} block={block} />
+          ))}
+        </div>
+      </MaskProvider>
 
       <section className="mt-8">
         <h2 className="mb-2 text-lg font-bold">课末小练习</h2>
@@ -327,6 +369,8 @@ function LessonQuiz({ lesson }: { lesson: Lesson }) {
 }
 
 function BlockView({ block }: { block: Block }) {
+  const { playSequence } = usePlayer();
+  const { hideHanzi } = useMask();
   switch (block.type) {
     case "text":
       return (
@@ -344,7 +388,20 @@ function BlockView({ block }: { block: Block }) {
     case "cards":
       return (
         <section>
-          {block.title && <h3 className="mb-2 font-bold">{block.title}</h3>}
+          {(block.title || block.sequenceLabel) && (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              {block.title && <h3 className="font-bold">{block.title}</h3>}
+              {block.sequenceLabel && (
+                <button
+                  type="button"
+                  onClick={() => playSequence(block.itemIds)}
+                  className="shrink-0 rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
+                >
+                  ▶ {block.sequenceLabel}
+                </button>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {block.itemIds.map((id) => (
               <ItemCardById key={id} id={id} />
@@ -359,14 +416,34 @@ function BlockView({ block }: { block: Block }) {
       return (
         <section>
           {block.title && <h3 className="mb-2 font-bold">{block.title}</h3>}
-          <div className="space-y-2">
-            {block.pairs.map(([a, b]) => (
-              <div key={`${a}-${b}`} className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
-                <ItemCardById id={a} />
-                <span className="self-center text-sm font-bold text-[var(--dim)]">vs</span>
-                <ItemCardById id={b} />
-              </div>
-            ))}
+          <div className="space-y-2.5">
+            {block.pairs.map(([a, b]) => {
+              const ia = ITEM_BY_ID[a];
+              const ib = ITEM_BY_ID[b];
+              const pairLabel =
+                ia && ib
+                  ? hideHanzi
+                    ? `${ia.jp} → ${ib.jp}`
+                    : `${ia.hanzi} ${ia.jp} → ${ib.hanzi} ${ib.jp}`
+                  : `${a} → ${b}`;
+              return (
+                <div key={`${a}-${b}`} className="space-y-1">
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+                    <ItemCardById id={a} />
+                    <span className="self-center text-sm font-bold text-[var(--dim)]">vs</span>
+                    <ItemCardById id={b} />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`连播对比 ${pairLabel}`}
+                    onClick={() => playSequence([a, b])}
+                    className="w-full rounded-lg bg-[var(--surface2)] py-1.5 text-xs font-medium text-[var(--dim)]"
+                  >
+                    ▶ 连播对比：{pairLabel}
+                  </button>
+                </div>
+              );
+            })}
           </div>
           {block.note && (
             <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{block.note}</p>
@@ -526,8 +603,10 @@ function ReferenceView() {
 
   const { preload } = usePlayer();
   useEffect(() => {
-    // 速查表点读跟手：预缓存韵母单独音 + 例字 + 懶音对照
+    // 速查表点读跟手：预缓存声母例字 + 6 调参考 + 韵母单独音 + 例字 + 懶音对照
     preload([
+      ...INITIAL_ROWS.map((r) => r.exampleId),
+      "si1", "si2", "si3", "si4", "si5", "si6",
       ...Object.entries(FINAL_EXAMPLE).flatMap(([f, id]) => [`final-${f}`, id]),
       ...LAZY_GROUPS.flatMap((g) =>
         g.pairs.flatMap((pair) => [pair.standardId, pair.lazyId]),
@@ -538,6 +617,7 @@ function ReferenceView() {
   const exactFinal = FINAL_EXAMPLE[query.trim().toLowerCase()]
     ? query.trim().toLowerCase()
     : null;
+  const analyzed = useMemo(() => analyzeJyutpingQuery(query), [query]);
   const results = useMemo(() => {
     const q = normalizeZh(query);
     if (!q) return [];
@@ -552,32 +632,37 @@ function ReferenceView() {
   return (
     <div className="py-3">
       <label className="block">
-        <span className="sr-only">搜索例字</span>
+        <span className="sr-only">搜索例字或输入任意粤拼拆读</span>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜粤拼 / 汉字 / 韵母 / 释义，如 gwong、廣、oeng"
+          placeholder="搜汉字 / 释义，或输任意粤拼拆读，如 gwaan1、cing1 ceon1"
           className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5"
         />
       </label>
 
       {query.trim() ? (
-        exactFinal || results.length ? (
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {exactFinal && <FinalCard final={exactFinal} />}
-            {results.map((item) =>
-              item.kind === "word" ? (
-                <div key={item.id} className="col-span-2 sm:col-span-1">
-                  <WordCard item={item} />
-                </div>
-              ) : (
-                <ItemCard key={item.id} item={item} />
-              ),
+        analyzed || exactFinal || results.length ? (
+          <div className="mt-3 space-y-3">
+            {analyzed && <JyutpingAnalyzer syllables={analyzed} />}
+            {(exactFinal || results.length > 0) && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {exactFinal && <FinalCard final={exactFinal} />}
+                {results.map((item) =>
+                  item.kind === "word" ? (
+                    <div key={item.id} className="col-span-2 sm:col-span-1">
+                      <WordCard item={item} />
+                    </div>
+                  ) : (
+                    <ItemCard key={item.id} item={item} />
+                  ),
+                )}
+              </div>
             )}
           </div>
         ) : (
           <p className="mt-4 text-sm text-[var(--dim)]">
-            课程词库里没找到「{query}」。可以搜声母（如 gw）、韵母（如 oeng）或释义关键词。
+            课程词库里没找到「{query}」。可以直接输入任意合法粤拼（如 gwaan1、fong3、cing1 ceon1）拆解拼读，或搜声母、韵母、释义关键词。
           </p>
         )
       ) : (
