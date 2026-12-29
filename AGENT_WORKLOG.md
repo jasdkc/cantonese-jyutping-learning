@@ -223,3 +223,13 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
   - **【进行中】**推送 `main` 并在线核对 GitHub Pages 新版（`app.js?v=c11a2dbd`、`audio?v=8` 与 4 组懶音对照点播）。
   - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 异读抽检。
   - **【未开始】**P2 候选（本地跟读录音自听、PWA 主屏图标），等 Jason 按需拍板。
+
+## 2026-12-29 v8 懶音原生真人录音线上 Pages 验证补记（Antigravity）
+
+- **提交号**：`c75b3f3`（`AUDIO_VERSION = 8`，68 条《粵音資料集叢》CC BY 4.0 真人原声 + 6 条同源拼接），已推送 `origin/main` 并部署上线。
+- **线上实测（`https://jasdkc.github.io/cantonese-jyutping-learning/`）**：
+  - 新版资产全部 HTTP 200：`assets/app.js?v=c11a2dbd`、`assets/app.css?v=d343fadc`、`assets/audio-data-1..7.js?v=8`；全程零控制台报错、零页面报错、零错误提示。
+  - 速查页底部署名更新为「共 68 条采用《粵音資料集叢》」；香港懶音对照中「我 ngo5 → o5」「牙 ngaa4 → aa4」「五 ng5 → m5」对比播放正常；第 3 课 `ngo5`/`ngaa4`/`ng5` 均带「真人录音」标注且 `ngaa4` 点播正常。
+- **当前待办状态**：
+  - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 偶发异读抽检（非阻塞）。
+  - **【未开始】**P2 候选（本地跟读录音自听、PWA 主屏图标），等 Jason 按需拍板。
