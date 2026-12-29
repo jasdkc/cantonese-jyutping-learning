@@ -12,11 +12,12 @@
   预生成：Edge TTS `zh-HK-HiuGaaiNeural`，语速 -10%。
 - 交付前逐条核对读音内容（粤语 ASR 转写比对目标字/粤拼；单音节存疑
   用词组上下文 + 音高/共振峰复核）。文件存在、时长正常不算验证。
-- 特殊条目（56 条韵母单独音与 deu6/lem2/gep6/sik3 采用《粵音資料集叢》
+- 特殊条目（56 条韵母单独音、deu6/lem2/gep6/sik3 与 4 组 ng-/鼻音懶音对照
+  ngo5/o5、ngaa4/aa4、ngau4/au4、ng5/m5 共 68 条采用《粵音資料集叢》
   `jyutnet/jyutnet-cantonese-syllables` CC BY 4.0 香港真人原生录音，须保留署名
-  「粵音資料集叢」；a/et/oet 及 a6/pet6/oet6 由同一真人发音人 `kt` 音段可复现拼接；
-  懶音派生 o5/aa4/au4/m5）无法用 Edge TTS 直接合成，不要用错音/机械音冒充；
-  `scripts/generate-audio.py --fetch-jyutnet` 已集成拉取与可复现拼接流程。
+  「粵音資料集叢」；a/et/oet 及 a6/pet6/oet6 由同一真人发音人 `kt` 音段可复现拼接）
+  无法用 Edge TTS 直接合成，不要用错音/机械音冒充；`scripts/generate-audio.py --fetch-jyutnet`
+  已集成全部 74 条的拉取与可复现拼接流程，全站无任何黑盒或人工剪声母/变调派生音频。
 - 音频重生成后升级 `AUDIO_VERSION` 缓存版本号，同步更新 `index.html` 的 `?v=`
   参数并清旧缓存；新环境加词/局部重录可先用 `generate-audio.py --unpack`（或由
   `--only` 自动从分片补齐 `audio-raw/`）。

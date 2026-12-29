@@ -208,3 +208,18 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
 - **当前待办状态**：
   - **【未开始】**P2 候选（本地跟读录音自听、PWA 主屏图标），等 Jason 按需拍板。
   - **【未开始 / 暂缓：待专业粤语人士后续听测】**全站关键音频最终听感验收。
+
+## 2026-12-29 4 组 ng-/鼻音懶音对照升级为同源香港真人原生录音（v8）（Antigravity）
+
+- **背景**：Jason 拍板把原本由女声 TTS 剪声母/变调派生的 4 组懶音对照（`ngo5/o5`、`ngaa4/aa4`、`ngau4/au4`、`ng5/m5`）双侧均升级为《粵音資料集叢》（CC BY 4.0）同源香港真人原生录音，彻底消灭全站所有剪声母/变调派生音。
+- **本轮改动**：
+  1. `scripts/generate-audio.py`：将 `ngo5/o5`、`ngaa4/aa4`、`ngau4/au4`、`ng5/m5` 共 8 条并入 `JYUTNET_DIRECT_SYLLABLES`（`--fetch-jyutnet` 合计生成 68 条真人原声 + 6 条同源拼接 = 74 条），彻底移除旧 `DERIVED` 剪切与 `m5` 黑盒派生逻辑，全站 253 条音频现已 100% 脚本可复现。
+  2. `src/course/audio.ts`、`src/course/items.ts`、`src/App.tsx`、`scripts/audio-manifest.json`：`AUDIO_VERSION` 升至 `8`，8 条对应项同步标「真人录音」，底部署名与清单同步更新为 68 条《粵音資料集叢》真人原声。
+  3. 文档同步：更新 `AGENTS.md`、`HANDOFF.md`（音频验收 TODO 降级收窄为「低优/可选抽检：6 条边缘拼接音 + 常规 TTS 偶发异读」）、`README.md`。
+- **验证结果**：
+  - **音频听测**：先对 4 组 `jyutnet` 原生录音做了 A/B 对比听测（`ngo5→o5`、`ngaa4→aa4`、`ngau4→au4`、`ng5→m5` 全部同声线且清晰可区分），重打包后再从最终 `assets/audio-data-1..7.js` 反向解出 8 条复听核验通过；
+  - **构建与一致性**：`bun run typecheck` 通过（0 错误），`bun run build` 通过（`assets/app.js` 292.0 KiB `?v=c11a2dbd`、`assets/app.css` 20.7 KiB `?v=d343fadc`、`audio-data-1..7.js?v=8`，共 253 条 / 1919 KiB，清单与分片 1:1 对齐）。
+- **遗留/待办**：
+  - **【进行中】**推送 `main` 并在线核对 GitHub Pages 新版（`app.js?v=c11a2dbd`、`audio?v=8` 与 4 组懶音对照点播）。
+  - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 异读抽检。
+  - **【未开始】**P2 候选（本地跟读录音自听、PWA 主屏图标），等 Jason 按需拍板。

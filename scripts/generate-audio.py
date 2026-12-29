@@ -5,15 +5,15 @@
 音源构成：
 1. 常规例字/日常词/歌词句：Microsoft Edge TTS 香港粤语具名语音
    `zh-HK-HiuGaaiNeural`，语速 -10%。
-2. 56 条韵母单独音（final-<韵母>）以及 deu6 掉 / lem2 舔 / gep6 夾 / sik3 錫：
+2. 56 条韵母单独音（final-<韵母>）、deu6/lem2/gep6/sik3 及 4 组 ng-/鼻音懶音对照
+   （ngo5/o5、ngaa4/aa4、ngau4/au4、ng5/m5，共 68 条）：
    采用《粵音資料集叢》（jyutnet/jyutnet-cantonese-syllables，CC BY 4.0，
-   署名「粵音資料集叢」）土生香港真人原生零声母/音节录音（非整字硬切）。
-3. 3 条 2018 新增/极罕见边缘韵母（a/et/oet 及其例字 a6/pet6/oet6）：
+   署名「粵音資料集叢」）土生香港真人原生零声母/音节录音（非整字硬切，无派生痕迹）。
+3. 3 条 2018 新增/极罕见边缘韵母（a/et/oet 及其例字 a6/pet6/oet6，共 6 条）：
    由同一位《粵音資料集叢》香港真人发音人 kt 的原生录音可复现拼接
    （a6/final-a 取 an6 前 120ms 短 [ɐ] 平滑淡出；final-et 取 e6 + aat6 55ms -t 尾；
    pet6 取 pe6 + aat6 55ms -t 尾；oet6/final-oet 取 oe6 + eot6 90ms -t 尾），
    卡片标注「真人音段拼接」。
-4. 懶音派生：o5/aa4/au4 由标准音剪掉 ng 声母自动派生，m5 由 m4 变调派生。
 
 用法：
     pip install edge-tts          # 一次性安装合成工具（需联网）
@@ -54,20 +54,26 @@ VOICE = "zh-HK-HiuGaaiNeural"
 RATE = "-10%"
 JYUTNET_RAW = "https://raw.githubusercontent.com/jyutnet/jyutnet-cantonese-syllables/master"
 
-# 懶音派生：由标准音剪掉 ng 鼻音段得到
-DERIVED = {"o5": ("ngo5", 0.145), "aa4": ("ngaa4", 0.09), "au4": ("ngau4", 0.09)}
-
 # 《粵音資料集叢》真人原生录音直接对应的单音节（CC BY 4.0，署名「粵音資料集叢」）
 JYUTNET_DIRECT_SYLLABLES = {
     "deu6": "sound/kt/eu/6/deu6.opus",
     "lem2": "sound/kt/em/2/lem2.opus",
     "gep6": "sound/kt/ep/6/gep6.opus",
     "sik3": "sound/kt/ik/3/sik3.opus",
+    # ng- 脱落与自成音节 ng→m 四组懒音对照双侧同源真人录音
+    "ngo5": "sound/kt/o/5/ngo5.opus",
+    "o5": "sound/kt/o/5/o5.opus",
+    "ngaa4": "sound/kt/aa/4/ngaa4.opus",
+    "aa4": "sound/kt/aa/4/aa4.opus",
+    "ngau4": "sound/kt/au/4/ngau4.opus",
+    "au4": "sound/kt/au/4/au4.opus",
+    "ng5": "sound/kt/ng/5/ng5.opus",
+    "m5": "sound/kt/m/5/m5.opus",
 }
 # 由《粵音資料集叢》kt 同一真人发音人音段可复现拼接的 3 个罕见边缘韵母及其例字
 JYUTNET_SPLICED_IDS = {"a6", "final-a", "pet6", "final-et", "oet6", "final-oet"}
-# 无法用 Edge TTS 直接合成的条目集合
-SPECIAL_IDS = set(JYUTNET_DIRECT_SYLLABLES) | JYUTNET_SPLICED_IDS | {"m5"}
+# 无法用 Edge TTS 直接合成的条目集合（全部由 --fetch-jyutnet 可复现生成）
+SPECIAL_IDS = set(JYUTNET_DIRECT_SYLLABLES) | JYUTNET_SPLICED_IDS
 SHARD_ENTRY_RE = re.compile(r'^\s*"([^"]+)":\s*"([A-Za-z0-9+/=]+)",?\s*$')
 KT_FINAL_RE = re.compile(r"kt/([a-z]+)/([1-6])/([a-z]+[1-6])")
 
@@ -405,27 +411,10 @@ def main() -> None:
             raise SystemExit(f"清单里没有这些 id：{unknown}")
         for n, item_id in enumerate(todo, start=1):
             out = mp3_dir / f"{item_id}.mp3"
-            if item_id in DERIVED:
-                src_id, cut = DERIVED[item_id]
-                src = mp3_dir / f"{src_id}.mp3"
-                if not src.exists():
-                    synthesize(manifest[src_id], src)
-                    if not args.no_trim:
-                        trim_silence(src)
-                if not shutil.which("ffmpeg"):
-                    raise SystemExit(f"派生 {item_id} 需要 ffmpeg")
-                result = subprocess.run(
-                    ["ffmpeg", "-y", "-v", "error", "-i", str(src),
-                     "-af", f"atrim=start={cut},asetpts=PTS-STARTPTS,"
-                            "afade=t=in:st=0:d=0.012,adelay=50:all=1",
-                     "-codec:a", "libmp3lame", "-q:a", "4", str(out)],
-                    capture_output=True, text=True)
-                if result.returncode != 0 or not out.exists():
-                    raise RuntimeError(f"派生 {item_id} 失败：{result.stderr[-300:]}")
-            elif item_id in SPECIAL_IDS or item_id.startswith("final-"):
+            if item_id in SPECIAL_IDS or item_id.startswith("final-"):
                 if not out.exists() or out.stat().st_size == 0:
                     raise SystemExit(
-                        f"{item_id} 是真人录音/真人音段拼接/变调派生条目，无法用 Edge TTS 直接合成；"
+                        f"{item_id} 是《粵音資料集叢》真人录音/真人音段拼接条目，无法用 Edge TTS 直接合成；"
                         "请运行 --fetch-jyutnet 拉取重建，或保留仓库已有音频后重试。")
             else:
                 synthesize(manifest[item_id], out)

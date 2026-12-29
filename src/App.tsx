@@ -900,7 +900,7 @@ function ReferenceView() {
             {section === "tones" && <ToneChart />}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
-            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；常规例字/词/歌词为预生成香港粤语音频，56 个韵母单独音及掉 deu6、舔 lem2、夾 gep6、錫 sik3 采用
+            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；常规例字/词/歌词为预生成香港粤语音频，56 个韵母单独音、掉/舔/夾/錫及 ng-/鼻音四组懶音对照共 68 条采用
             <a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noreferrer" className="underline">《粵音資料集叢》</a>
             香港真人原生录音（CC BY 4.0，署名「粵音資料集叢」）；a、et、oet 及坺 pet6、oet6、a6 由同一真人发音人音段拼接，卡片上注明。
           </p>

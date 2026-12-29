@@ -105,14 +105,14 @@ python3 scripts/generate-audio.py --pack-only audio-raw  # 只打包已有 mp3
 
 - 常规例字/词/歌词：Microsoft Edge TTS 香港粤语具名语音 `zh-HK-HiuGaaiNeural`，
   语速 `-10%`；合成文本与卡片汉字逐条一致（见 `scripts/audio-manifest.json`）。
-- 56 条韵母单独音（`final-<韵母>`）及掉 deu6、舔 lem2、夾 gep6、錫 sik3 为真人原生录音：
+- 56 条韵母单独音（`final-<韵母>`）、掉 deu6、舔 lem2、夾 gep6、錫 sik3 以及
+  ng- 脱落 / 鼻音自成音节四组懶音对照（ngo5/o5、ngaa4/aa4、ngau4/au4、ng5/m5）
+  共 68 条为真人原生录音：
   来自 [《粵音資料集叢》粵音音節錄音檔 (`jyutnet/jyutnet-cantonese-syllables`)](https://github.com/jyutnet/jyutnet-cantonese-syllables)
   发音人 `kt`（土生香港人），许可 **CC BY 4.0**，裁剪静音与响度归一化后使用；
   再分发请保留署名「粵音資料集叢」与 CC BY 4.0 许可说明。
-- a/et/oet 及其例字 a6/pet6/oet6 由同一位真人发音人 `kt` 的原生音段可复现拼接
+- a/et/oet 及其例字 a6/pet6/oet6（共 6 条）由同一位真人发音人 `kt` 的原生音段可复现拼接
   （`generate-audio.py --fetch-jyutnet` 自动生成），卡片标注「真人音段拼接」。
-- 懶音派生：o5/aa4/au4 由标准音剪掉 ng 声母得到（脚本自动处理），
-  m5 由 m4 变调派生。
 - 中间产物 mp3 在 `audio-raw/`（已 gitignore）；装有 ffmpeg 时自动裁首尾静音。
 - 打包后脚本会自动更新 `index.html` 里的分片引用，提交 `assets/audio-data-*.js`
   和 `index.html` 即可。
