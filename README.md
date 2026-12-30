@@ -39,6 +39,8 @@
   下方都有对应例卡，不只举一两个。韵母按官方口径：1993 年 56 个 +
   2018 年新增 a、oet 共 58 个；en 无例字音节，m/ng 为鼻音自成音节，
   表中列有例字的 57 个 + m/ng 共 59 格，en/um/up 无对应音节不列卡。
+- **纯本地跟读自听**：拼读挑战、第 7 课歌词迁移、第 1 课拆解卡、第 6 课词卡与速查拆读器均内置本地麦克风跟读录音（仅存于浏览器内存、绝不上传、录完即释放麦克风），支持「对比：标准音 → 我的录音」一键连播自纠口音。
+- **离线 PWA 主屏应用**：提供 `manifest.webmanifest`、主屏图标与自动版本化的 `sw.js` 离线缓存，手机浏览器「添加到主屏幕」后可无地址栏全屏使用，断网也能离线点读全部 253 条粤语音频。
 - **进度存浏览器 localStorage**：已会标记、答题成绩、复习队列、课程完成
   都在本机浏览器里，刷新不丢；换设备/清浏览器数据不会同步。
   「重置练习记录」只清答题成绩与复习队列，保留已会标记。
@@ -62,15 +64,19 @@ python3 -m http.server 8000
 
 ```
 index.html                  站点入口（Pages 从仓库根目录发布）
+manifest.webmanifest        PWA 主屏应用清单
+sw.js                       离线缓存 Service Worker（由 build.mjs 自动生成版本）
 assets/app.js, app.css      构建产物（提交入库，Pages 直接用）
+assets/icon-*.png           PWA 主屏图标（192 / 512 / maskable 512）
 assets/audio-data-*.js      预生成音频数据分片（base64，见下）
 src/                        React + TypeScript 源码
   course/items.ts           例字/词/歌词句注册表（加词先加这里）
   course/lessons.ts         8 课内容
   course/audio.ts           音频数据层（解码 base64）
   state.tsx                 进度（localStorage）
-  player.tsx                常驻播放器
-scripts/build.mjs           构建脚本（Bun + Tailwind）
+  player.tsx                常驻播放器（含对比连播与本地录音回放）
+  recorder.tsx              纯本地跟读自听录音组件（MediaRecorder）
+scripts/build.mjs           构建脚本（Bun + Tailwind + 自动同步 index.html 与 sw.js）
 scripts/generate-audio.py   音频重新生成 + 打包脚本
 scripts/audio-manifest.json 音频清单（id -> 合成文本）
 ```

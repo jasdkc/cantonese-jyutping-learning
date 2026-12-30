@@ -241,3 +241,24 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
 - **验证结果**：`bun run typecheck` 通过；`bun run build` 通过（app.js 292.8 KiB、app.css 20.8 KiB，`app.js?v=272ec3b0`，audio v8 不变）；构建产物含 2 处学唱站链接。线上 Pages 验证见后续补记/回报。
 - **提交号**：见本条所在提交。
 - **遗留/待办**：无新增；P2 候选与边缘拼接音抽检状态不变（见上条）。
+
+## 2026-12-30 P2 纯本地跟读自听录音与离线 PWA 主屏支持（Antigravity）
+
+- **背景**：Jason 拍板推进 P2（本地跟读自听 + PWA 添加到主屏幕离线可用）。开工前已 `git pull --ff-only` 同步 Muse 提交的姊妹站互链（`c8dee28`），确保不覆盖他人改动。
+- **本轮改动**：
+  1. **纯本地跟读自听录音（`src/recorder.tsx`、`src/player.tsx`、`src/components.tsx`、`src/quiz.tsx`）**：
+     - 新增 `ShadowRecorder`：调用浏览器原生 `MediaRecorder`（自动协商 `webm/opus`、`mp4`、`ogg` 以兼容 Android Chrome 与 iOS Safari），录音仅留在内存 Blob 绝不上传、最长 8 秒自动停并立即释放麦克风轨道、切题/卸载自动 revoke objectURL；无麦克风权限或非 HTTPS 时优雅提示不报错。
+     - `src/player.tsx` 扩展 `stop()`、`playUrl()`（原速回放本人录音，不随慢速档变调）与 `playCompare()`（「标准音 → 我的录音」停顿 420ms 一键连播，统一走单 `<audio>` 无叠音）。
+     - 接入 5 处核心开口练场景：拼读挑战 `Challenge`（揭示前仅可听自己不泄标准音、揭示后开放「▶ 对比：标准音 → 我的录音」）、第 7 课歌词卡 `LineCard`（同上防泄题）、第 1 课 `HeroSyllable`、第 6 课 `WordCard`（顶栏紧凑 `🎙` 按需展开，不撑高 20 张词卡）、速查「粤拼拼读拆解器」`JyutpingAnalyzer`。
+  2. **离线 PWA 主屏应用（`manifest.webmanifest`、`assets/icon-*.png`、`sw.js`、`scripts/build.mjs`、`index.html`、`src/main.tsx`、`src/App.tsx`）**：
+     - 生成 192 / 512 / maskable-512 三张圆角琥珀底白字「粤」PNG 图标与相对路径 `manifest.webmanifest`；`index.html` 补齐 `manifest`、`apple-touch-icon` 与明暗双色 `theme-color`。
+     - `scripts/build.mjs` 每次构建自动生成带版本哈希与 `AUDIO_VERSION` 的 `sw.js`（缓存名 `jyutping-offline-v8-<hash>`），激活时自动清理旧离线缓存；严格校验 `scopePath` 仅拦截本应用目录，绝不干扰同域姊妹站 `/cantonese-song-learning/`；页面导航网络优先（在线永不卡旧版）、静态资源与 7 个音频分片缓存优先实现断网离线点读。
+     - `src/main.tsx` 仅在 HTTPS/localhost 注册 `./sw.js`（兼容本地双击 `file://`）；`ReferenceView` 底部增加不打扰的主屏安装按钮/状态提示（`beforeinstallprompt` / `standalone` 检测）。
+  3. **文档同步**：更新 `README.md` 与 `HANDOFF.md`。
+- **验证结果**：
+  - 图标目检通过（`icon-192.png`、`icon-maskable-512.png` 清晰居中、自适应安全区充足）；
+  - `bun run typecheck` 通过（0 错误），`bun run build` 通过（`assets/app.js` 300.6 KiB `?v=99088ffa`、`assets/app.css` 20.8 KiB `?v=26370478`、`audio?v=8`、`sw.js` 缓存 `jyutping-offline-v8-5837c0a3`）；
+  - 自动化校验通过：`manifest.webmanifest` 与 3 张 PNG 图标、`sw.js` 语法/scope 隔离/预缓存清单与 `index.html` 1:1 对齐，Muse 的 2 处姊妹站链接保留完好。
+- **遗留/待办**：
+  - **【进行中】**推送 `main` 并在线核对 GitHub Pages 新版（`app.js?v=99088ffa`、`manifest.webmanifest`、`sw.js` 注册、各处跟读录音 UI 与姊妹站链接）。
+  - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 偶发异读抽检（非阻塞）。

@@ -12,6 +12,7 @@ import {
   type LazyPair,
 } from "./course/items";
 import { usePlayer } from "./player";
+import { ShadowRecorder } from "./recorder";
 import { useProgress } from "./state";
 
 /** 课程内「遮住汉字，先拼再看」上下文：开启后卡片默认隐藏汉字与释义，点卡片再揭晓并播读音 */
@@ -239,6 +240,7 @@ export function HeroSyllable({ itemId, caption }: { itemId: string; caption: str
         ))}
       </div>
       <p className="mt-3 text-sm leading-relaxed text-[var(--dim)]">{caption}</p>
+      <ShadowRecorder standardId={item.id} resetKey={`hero-${item.id}`} />
     </div>
   );
 }
@@ -248,6 +250,7 @@ export function WordCard({ item }: { item: Item }) {
   const { play, playingId } = usePlayer();
   const { hideHanzi, maskEpoch } = useMask();
   const [revealed, setRevealed] = useState(false);
+  const [recOpen, setRecOpen] = useState(false);
   useEffect(() => {
     setRevealed(false);
   }, [hideHanzi, maskEpoch]);
@@ -274,7 +277,22 @@ export function WordCard({ item }: { item: Item }) {
             {playingId === item.id ? <EqBars /> : <span className="text-sm">🔊</span>}
           </button>
         )}
-        <KnownButton itemId={item.id} />
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-expanded={recOpen}
+            aria-label={recOpen ? "收起跟读录音" : "打开跟读录音"}
+            onClick={() => setRecOpen((o) => !o)}
+            className={`rounded-full px-2 py-1 text-xs font-medium ${
+              recOpen
+                ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                : "bg-[var(--surface2)] text-[var(--dim)]"
+            }`}
+          >
+            🎙
+          </button>
+          <KnownButton itemId={item.id} />
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {syllables.map((syl, i) => {
@@ -317,6 +335,14 @@ export function WordCard({ item }: { item: Item }) {
         </button>
       ) : (
         <div className="mt-1.5 text-sm text-[var(--dim)]">{item.gloss}</div>
+      )}
+      {recOpen && (
+        <ShadowRecorder
+          standardId={item.id}
+          resetKey={`word-${item.id}`}
+          showCompare={!masked}
+          compact
+        />
       )}
     </div>
   );
@@ -374,6 +400,11 @@ export function LineCard({ item }: { item: Item }) {
           </div>
         </>
       )}
+      <ShadowRecorder
+        standardId={item.id}
+        resetKey={`line-${item.id}`}
+        showCompare={revealed}
+      />
     </div>
   );
 }
@@ -934,6 +965,11 @@ export function JyutpingAnalyzer({ syllables }: { syllables: AnalyzedSyllable[] 
           {!exactItem && " · 词库暂无此整字录音，点上面三格可听对应部件自己拼读。"}
         </p>
       )}
+      <ShadowRecorder
+        standardId={exactItem?.id ?? null}
+        resetKey={`ana-${cur.raw}`}
+        compact
+      />
     </section>
   );
 }

@@ -806,11 +806,56 @@ function PracticeView() {
 
 // ——— 速查 ———
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+function usePwaInstall() {
+  const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const nav = navigator as Navigator & { standalone?: boolean };
+    return (
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      nav.standalone === true
+    );
+  });
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setPromptEvent(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setPromptEvent(null);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const install = async () => {
+    if (!promptEvent) return;
+    await promptEvent.prompt();
+    const { outcome } = await promptEvent.userChoice;
+    if (outcome === "accepted") setInstalled(true);
+    setPromptEvent(null);
+  };
+
+  return { canInstall: Boolean(promptEvent) && !installed, installed, install };
+}
+
 function ReferenceView() {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<"initials" | "finals" | "tones">("initials");
   const { reset } = useProgress();
   const [confirmReset, setConfirmReset] = useState(false);
+  const pwa = usePwaInstall();
 
   const { preload } = usePlayer();
   useEffect(() => {
@@ -923,6 +968,30 @@ function ReferenceView() {
             香港真人原生录音（CC BY 4.0，署名「粵音資料集叢」）；a、et、oet 及坺 pet6、oet6、a6 由同一真人发音人音段拼接，卡片上注明。
           </p>
           <div className="mt-8 border-t border-[var(--border)] pt-4">
+            <div className="mb-4 rounded-lg bg-[var(--surface)] p-3 border border-[var(--border)]">
+              {pwa.installed ? (
+                <p className="text-xs leading-relaxed text-[var(--green)]">
+                  ✓ 已安装为主屏应用，全部 253 条粤语音频支持离线点读。
+                </p>
+              ) : pwa.canInstall ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs leading-relaxed text-[var(--dim)]">
+                    安装到手机主屏幕，无地址栏全屏学、断网也能点读 253 条音频。
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void pwa.install()}
+                    className="shrink-0 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--on-accent)]"
+                  >
+                    📲 安装到主屏幕
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs leading-relaxed text-[var(--dim)]">
+                  📲 离线与主屏：手机浏览器菜单选「添加到主屏幕」，即可全屏使用并离线点读全部 253 条粤语音频。
+                </p>
+              )}
+            </div>
             <div className="mb-4">
               <ResetPracticeRecords />
               <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">

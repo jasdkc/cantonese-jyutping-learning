@@ -35,10 +35,20 @@ function clearStaleAudioCache() {
   }
 }
 
+type QueueStep =
+  | { kind: "item"; id: string }
+  | { kind: "url"; url: string; tag: string };
+
 interface PlayerCtx {
   play: (itemId: string) => void;
   /** 依次播放多条（懶音对比播放：标准音 -> 懶音），手动点播会取消队列 */
   playSequence: (itemIds: string[]) => void;
+  /** 播放本地临时音频 Blob URL（如用户跟读录音），恒定原速播放 */
+  playUrl: (url: string, tag?: string) => void;
+  /** 对比播放：先播标准示范音（跟随当前倍速），停顿后原速播用户的跟读录音 */
+  playCompare: (standardId: string, recordingUrl: string, tag?: string) => void;
+  /** 立即停止播放并清空队列（开始录音前调用，避免外放串音） */
+  stop: () => void;
   playingId: string | null;
   slow: boolean;
   toggleSlow: () => void;
@@ -60,8 +70,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const cacheRef = useRef(new Map<string, string>()); // itemId -> objectURL
   const retryRef = useRef<string | null>(null);
   const preloadGenRef = useRef(0);
-  const queueRef = useRef<string[]>([]);
+  const queueRef = useRef<QueueStep[]>([]);
   const queueTimer = useRef<number | undefined>(undefined);
+  const playingKindRef = useRef<"item" | "url">("item");
   const [playingId, setPlayingId] = useState<string | null>(null);
   const playingIdRef = useRef<string | null>(null);
   const [slow, setSlow] = useState(false);
@@ -112,6 +123,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         return;
       }
       retryRef.current = null;
+      playingKindRef.current = "item";
       audio.src = url;
       audio.playbackRate = slowRef.current ? 0.65 : 1;
       setPlaying(itemId);
@@ -140,6 +152,43 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     [ensureUrl, showToast, setPlaying],
   );
 
+  const playUrlInternal = useCallback(
+    (url: string, tag: string) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      retryRef.current = null;
+      playingKindRef.current = "url";
+      audio.src = url;
+      // 用户自己的跟读录音始终按原速回放，不跟随慢速档变调
+      audio.playbackRate = 1;
+      setPlaying(tag);
+      audio.play().catch(() => {
+        setPlaying(null);
+        showToast("录音回放失败，请重新录制");
+      });
+    },
+    [showToast, setPlaying],
+  );
+
+  const playStep = useCallback(
+    (step: QueueStep) => {
+      if (step.kind === "item") playInternal(step.id);
+      else playUrlInternal(step.url, step.tag);
+    },
+    [playInternal, playUrlInternal],
+  );
+
+  const stop = useCallback(() => {
+    queueRef.current = [];
+    window.clearTimeout(queueTimer.current);
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setPlaying(null);
+  }, [setPlaying]);
+
   const play = useCallback(
     (itemId: string) => {
       queueRef.current = [];
@@ -153,9 +202,27 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     (itemIds: string[]) => {
       const [first, ...rest] = itemIds;
       if (!first) return;
-      queueRef.current = rest;
+      queueRef.current = rest.map((id) => ({ kind: "item", id }));
       window.clearTimeout(queueTimer.current);
       playInternal(first);
+    },
+    [playInternal],
+  );
+
+  const playUrl = useCallback(
+    (url: string, tag = "__recording__") => {
+      queueRef.current = [];
+      window.clearTimeout(queueTimer.current);
+      playUrlInternal(url, tag);
+    },
+    [playUrlInternal],
+  );
+
+  const playCompare = useCallback(
+    (standardId: string, recordingUrl: string, tag = "__recording__") => {
+      queueRef.current = [{ kind: "url", url: recordingUrl, tag }];
+      window.clearTimeout(queueTimer.current);
+      playInternal(standardId);
     },
     [playInternal],
   );
@@ -206,7 +273,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const toggleSlow = useCallback(() => {
     setSlow((s) => {
       slowRef.current = !s;
-      if (audioRef.current) audioRef.current.playbackRate = !s ? 0.65 : 1;
+      if (audioRef.current && playingKindRef.current === "item") {
+        audioRef.current.playbackRate = !s ? 0.65 : 1;
+      }
       return !s;
     });
   }, []);
@@ -217,12 +286,13 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     const onEnded = () => {
       const next = queueRef.current.shift();
       if (next) {
-        queueTimer.current = window.setTimeout(() => playInternal(next), 420);
+        queueTimer.current = window.setTimeout(() => playStep(next), 420);
       } else {
         setPlaying(null);
       }
     };
     const onError = () => {
+      if (playingKindRef.current !== "item") return;
       // src 加载错误：若还没重试过，重新解码重试
       const id = playingIdRef.current;
       if (id && retryRef.current !== id && hasAudio(id)) {
@@ -246,10 +316,24 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
-  }, [ensureUrl, showToast, playInternal, setPlaying]);
+  }, [ensureUrl, showToast, playStep, setPlaying]);
 
   return (
-    <Ctx.Provider value={{ play, playSequence, playingId, slow, toggleSlow, preload, cacheProgress, audioLoading }}>
+    <Ctx.Provider
+      value={{
+        play,
+        playSequence,
+        playUrl,
+        playCompare,
+        stop,
+        playingId,
+        slow,
+        toggleSlow,
+        preload,
+        cacheProgress,
+        audioLoading,
+      }}
+    >
       {children}
       <audio ref={audioRef} preload="auto" className="hidden" />
       {toast && (

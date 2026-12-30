@@ -12,6 +12,7 @@ import {
 } from "./course/items";
 import { EqBars, Jp } from "./components";
 import { usePlayer } from "./player";
+import { ShadowRecorder } from "./recorder";
 import { isInReview, useProgress } from "./state";
 
 export type QuizMode = "listen-jp" | "jp-listen" | "tone" | "final-listen";
@@ -875,6 +876,11 @@ export function Challenge() {
           </button>
         </div>
       )}
+      <ShadowRecorder
+        standardId={item.id}
+        resetKey={`challenge-${index}-${item.id}`}
+        showCompare={revealed}
+      />
     </div>
   );
 }
