@@ -348,7 +348,7 @@ export function WordCard({ item }: { item: Item }) {
   );
 }
 
-/** 歌词句：先只看粤拼自己读，再揭示汉字 + 音频，自评 */
+/** 日常整句卡：先只看粤拼自己读，再揭示繁体汉字、普通话释义与朗读，自评 */
 export function LineCard({ item }: { item: Item }) {
   const { play, playingId } = usePlayer();
   const { isKnown, mark } = useProgress();
@@ -356,7 +356,7 @@ export function LineCard({ item }: { item: Item }) {
   const known = isKnown(item.id);
   return (
     <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-      <div className="text-xs text-[var(--dim)]">{item.song}</div>
+      {item.scene && <div className="text-xs text-[var(--dim)]">{item.scene}</div>}
       <Jp jp={item.jp} className="mt-1 block text-xl font-bold leading-relaxed" />
       {!revealed ? (
         <button
@@ -364,7 +364,7 @@ export function LineCard({ item }: { item: Item }) {
           onClick={() => setRevealed(true)}
           className="mt-3 w-full rounded-lg bg-[var(--accent)] py-2.5 font-medium text-[var(--on-accent)]"
         >
-          我读完了，揭示汉字
+          我读完了，揭示汉字与释义
         </button>
       ) : (
         <>
@@ -377,6 +377,7 @@ export function LineCard({ item }: { item: Item }) {
             <span className="text-2xl font-semibold leading-snug">{item.hanzi}</span>
             {playingId === item.id ? <EqBars /> : <span>🔊</span>}
           </button>
+          <p className="mt-1 text-sm text-[var(--dim)]">{item.gloss}</p>
           <div className="mt-3 flex gap-2">
             <button
               type="button"

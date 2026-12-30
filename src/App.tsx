@@ -55,8 +55,8 @@ function loadLessonId(): string {
 }
 
 // 繁简归一表（覆盖词库全部繁体字 + 常见查询用字），让简体检索可直接命中繁体例字与歌词
-const TRAD = "詩試時錫婦媽蝦誇愛藍國計寶閃攝書孫歡風闊鄭鋸腳寫開學雞則龍廣東謝馬該飯飲點邊幾錢問題靚廳鐵細熱貴夾紛飛羈變萬雲曬講粵語聲韻調懶詞樂聽讀記練習乾";
-const SIMP = "诗试时锡妇妈虾夸爱蓝国计宝闪摄书孙欢风阔郑锯脚写开学鸡则龙广东谢马该饭饮点边几钱问题靓厅铁细热贵夹纷飞羁变万云晒讲粤语声韵调懒词乐听读记练习干";
+const TRAD = "詩試時錫婦媽蝦誇愛藍國計寶閃攝書孫歡風闊鄭鋸腳寫開學雞則龍廣東謝馬該飯飲點邊幾錢問題靚廳鐵細熱貴夾紛飛羈變萬雲曬講粵語聲韻調懶詞樂聽讀記練習乾見氣請間閒齊";
+const SIMP = "诗试时锡妇妈虾夸爱蓝国计宝闪摄书孙欢风阔郑锯脚写开学鸡则龙广东谢马该饭饮点边几钱问题靓厅铁细热贵夹纷飞羁变万云晒讲粤语声韵调懒词乐听读记练习干见气请间闲齐";
 const T2S = new Map([...TRAD].map((ch, i) => [ch, SIMP[i] ?? ch]));
 
 function normalizeZh(s: string): string {
@@ -963,7 +963,7 @@ function ReferenceView() {
             {section === "tones" && <ToneChart />}
           </div>
           <p className="mt-4 text-xs leading-relaxed text-[var(--dim)]">
-            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；常规例字/词/歌词为预生成香港粤语音频，56 个韵母单独音、掉/舔/夾/錫及 ng-/鼻音四组懶音对照共 68 条采用
+            声母、韵母、声调表按香港语言学学会粤语拼音方案（Jyutping）核对；常规例字/词/整句为预生成香港粤语音频，56 个韵母单独音、掉/舔/夾/錫及 ng-/鼻音四组懶音对照共 68 条采用
             <a href="https://github.com/jyutnet/jyutnet-cantonese-syllables" target="_blank" rel="noreferrer" className="underline">《粵音資料集叢》</a>
             香港真人原生录音（CC BY 4.0，署名「粵音資料集叢」）；a、et、oet 及坺 pet6、oet6、a6 由同一真人发音人音段拼接，卡片上注明。
           </p>
@@ -971,12 +971,12 @@ function ReferenceView() {
             <div className="mb-4 rounded-lg bg-[var(--surface)] p-3 border border-[var(--border)]">
               {pwa.installed ? (
                 <p className="text-xs leading-relaxed text-[var(--green)]">
-                  ✓ 已安装为主屏应用，全部 253 条粤语音频支持离线点读。
+                  ✓ 已安装为主屏应用，全部 254 条粤语音频支持离线点读。
                 </p>
               ) : pwa.canInstall ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs leading-relaxed text-[var(--dim)]">
-                    安装到手机主屏幕，无地址栏全屏学、断网也能点读 253 条音频。
+                    安装到手机主屏幕，无地址栏全屏学、断网也能点读 254 条音频。
                   </span>
                   <button
                     type="button"
@@ -988,7 +988,7 @@ function ReferenceView() {
                 </div>
               ) : (
                 <p className="text-xs leading-relaxed text-[var(--dim)]">
-                  📲 离线与主屏：手机浏览器菜单选「添加到主屏幕」，即可全屏使用并离线点读全部 253 条粤语音频。
+                  📲 离线与主屏：手机浏览器菜单选「添加到主屏幕」，即可全屏使用并离线点读全部 254 条粤语音频。
                 </p>
               )}
             </div>

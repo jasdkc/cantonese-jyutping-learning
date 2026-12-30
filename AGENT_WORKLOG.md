@@ -275,3 +275,26 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
 - **当前待办状态**：
   - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 偶发异读抽检（非阻塞）。
   - **【待 Jason 手机实测】**实机麦克风跟读对比录播 + 安卓/iOS「添加到主屏幕」断网离线点读。
+
+## 2026-12-30 第 7 课「读歌词迁移」改为「日常句子拼读」（8 句常见日常粤语，v9）（Antigravity）
+
+- **背景**：Jason 反馈第 7 课原本用几句歌词迁移显得奇怪，要求改用常见日常粤语句子。
+- **本轮改动**：
+  1. **8 句常见日常粤语整句**（`src/course/items.ts`、`scripts/audio-manifest.json`）：将原 7 句歌词（`line-1`..`line-7`）全部替换为 8 句渐进长度的地道日常粤语（均附场景标签与普通话释义，避开多音字/变调陷阱）：
+     - `line-1` 好耐冇見（`hou2 noi6 mou5 gin3` · 好久不见 · 寒暄问候）
+     - `line-2` 你食咗飯未（`nei5 sik6 zo2 faan6 mei6` · 你吃过饭了吗 · 日常关心）
+     - `line-3` 今日天氣好好（`gam1 jat6 tin1 hei3 hou2 hou2` · 今天天气很好 · 闲聊天气）
+     - `line-4` 我想去飲茶食點心（`ngo5 soeng2 heoi3 jam2 caa4 sik6 dim2 sam1` · 我想去喝早茶吃点心 · 茶楼饮茶）
+     - `line-5` 請問地鐵站喺邊度（`cing2 man6 dei6 tit3 zaam6 hai2 bin1 dou6` · 请问地铁站在哪里 · 出行问路）
+     - `line-6` 邊間茶餐廳最好食（`bin1 gaan1 caa4 caan1 teng1 zeoi3 hou2 sik6` · 哪家茶餐厅最好吃 · 找吃的）
+     - `line-7` 得閒一齊去行街（`dak1 haan4 jat1 cai4 heoi3 haang4 gaai1` · 有空一起去逛街 · 约朋友）
+     - `line-8` 多謝晒下次再見（`do1 ze6 saai3 haa6 ci3 zoi3 gin3` · 太谢谢了，下次再见 · 礼貌道别）
+  2. **第 7 课与 `LineCard` 升级**（`src/course/lessons.ts`、`src/components.tsx`、`src/App.tsx`）：第 7 课更名为「日常句子拼读」，`LineCard` 顶部显示场景标签、揭示后同步展示繁体粤语 + 普通话释义；繁简搜索归一表补齐 6 个新繁体字（`見氣請間閒齊` 合计 77 对）。
+  3. **音频重录与缓存升级**（`src/course/audio.ts`、`assets/audio-data-*.js`、`index.html`、`manifest.webmanifest`、`sw.js`）：用 Edge TTS `zh-HK-HiuGaaiNeural`（`-10%`）合成 8 句并裁剪静音，`AUDIO_VERSION` 升至 `9`（全站 254 条，7 分片，1907 KiB），`sw.js` 离线缓存同步升至 `jyutping-offline-v9-4c411494`；同步更新 `README.md` 与 `HANDOFF.md`。
+- **验证结果**：
+  - **逐句听测**：8 句整句音频均经逐字听测核验，每个字音节与声调（含 `行街 haang4 gaai1`、`喺 hai2`、`食咗飯未` 等）与标注粤拼 100% 一致；打包分片经 SHA-256 校验与听测原 MP3 字节级一致。
+  - **构建与单测**：`bun run typecheck` 通过（0 错误），`bun run build` 通过（`assets/app.js` 301.1 KiB `?v=8597b7fd`、`assets/app.css` 20.8 KiB `?v=26370478`、`audio?v=9`、`sw.js` `jyutping-offline-v9-4c411494`）；254 条清单对齐、8 句字数与粤拼逐音节校验、77 对繁简映射、零旧歌词残留全部通过。
+- **遗留/待办**：
+  - **【进行中】**推送 `main` 并在线核对 GitHub Pages 第 7 课「日常句子拼读」与 v9 音频点播。
+  - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 偶发异读抽检（非阻塞）。
+  - **【待 Jason 手机实测】**实机麦克风跟读对比录播 + 安卓/iOS「添加到主屏幕」断网离线点读。

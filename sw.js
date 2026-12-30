@@ -1,5 +1,5 @@
-// 由 scripts/build.mjs 自动生成，勿手改。离线缓存版本：jyutping-offline-v8-5837c0a3
-const CACHE_NAME = "jyutping-offline-v8-5837c0a3";
+// 由 scripts/build.mjs 自动生成，勿手改。离线缓存版本：jyutping-offline-v9-4c411494
+const CACHE_NAME = "jyutping-offline-v9-4c411494";
 const CACHE_PREFIX = "jyutping-offline-";
 const PRECACHE_URLS = [
   "./",
@@ -9,14 +9,14 @@ const PRECACHE_URLS = [
   "./assets/icon-512.png",
   "./assets/icon-maskable-512.png",
   "./assets/app.css?v=26370478",
-  "./assets/app.js?v=99088ffa",
-  "./assets/audio-data-1.js?v=8",
-  "./assets/audio-data-2.js?v=8",
-  "./assets/audio-data-3.js?v=8",
-  "./assets/audio-data-4.js?v=8",
-  "./assets/audio-data-5.js?v=8",
-  "./assets/audio-data-6.js?v=8",
-  "./assets/audio-data-7.js?v=8"
+  "./assets/app.js?v=8597b7fd",
+  "./assets/audio-data-1.js?v=9",
+  "./assets/audio-data-2.js?v=9",
+  "./assets/audio-data-3.js?v=9",
+  "./assets/audio-data-4.js?v=9",
+  "./assets/audio-data-5.js?v=9",
+  "./assets/audio-data-6.js?v=9",
+  "./assets/audio-data-7.js?v=9"
 ];
 
 self.addEventListener("install", (event) => {

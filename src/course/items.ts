@@ -15,8 +15,8 @@ export interface Item {
   kind: ItemKind;
   /** 朗读文本，默认与 hanzi 相同 */
   speak?: string;
-  /** 歌词句出处 */
-  song?: string;
+  /** 整句场景标签（如 寒暄问候、出行问路） */
+  scene?: string;
   /** 音源与其它卡不同时在卡片上注明（如真人录音、音段拼接） */
   voiceNote?: string;
   /** 懶音读法条目：只出现在懶音对照卡与搜索里，不进练习题池 */
@@ -52,13 +52,13 @@ const W = (hanzi: string, jp: string, gloss: string): Item => ({
   kind: "word",
 });
 
-const L = (n: number, hanzi: string, jp: string, song: string): Item => ({
+const L = (n: number, hanzi: string, jp: string, gloss: string, scene: string): Item => ({
   id: `line-${n}`,
   hanzi,
   jp,
-  gloss: song,
+  gloss,
   kind: "line",
-  song,
+  scene,
 });
 
 export const ITEMS: Item[] = [
@@ -286,14 +286,15 @@ export const ITEMS: Item[] = [
   W("地鐵", "dei6 tit3", "地铁"),
   W("廣東", "gwong2 dung1", "广东"),
 
-  // —— 歌词句（取自已学歌曲，粤拼沿用学唱页标注）——
-  L(1, "點點紛飛", "dim2 dim2 fan1 fei1", "《敢愛敢做》"),
-  L(2, "笑我不羈", "siu3 ngo5 bat1 gei1", "《敢愛敢做》"),
-  L(3, "隔片沙玻璃", "gaak3 pin3 saa1 bo1 lei1", "《敢愛敢做》"),
-  L(4, "青春不變名字叫做皇后", "cing1 ceon1 bat1 bin3 ming4 zi6 giu3 zou6 wong4 hau6", "《皇后大道東》"),
-  L(5, "皇后大道西又皇后大道東", "wong4 hau6 daai6 dou6 sai1 jau6 wong4 hau6 daai6 dou6 dung1", "《皇后大道東》"),
-  L(6, "首都萬里河山千代人物", "sau2 dou1 maan6 lei5 ho4 saan1 cin1 doi6 jan4 mat6", "《首都》"),
-  L(7, "首都萬世乾坤青雲路", "sau2 dou1 maan6 sai3 kin4 kwan1 cing1 wan4 lou6", "《首都》"),
+  // —— 常见日常粤语句子（第 7 课整句拼读，繁体粤语 + 普通话释义）——
+  L(1, "好耐冇見", "hou2 noi6 mou5 gin3", "好久不见", "寒暄问候"),
+  L(2, "你食咗飯未", "nei5 sik6 zo2 faan6 mei6", "你吃过饭了吗", "日常关心"),
+  L(3, "今日天氣好好", "gam1 jat6 tin1 hei3 hou2 hou2", "今天天气很好", "闲聊天气"),
+  L(4, "我想去飲茶食點心", "ngo5 soeng2 heoi3 jam2 caa4 sik6 dim2 sam1", "我想去喝早茶吃点心", "茶楼饮茶"),
+  L(5, "請問地鐵站喺邊度", "cing2 man6 dei6 tit3 zaam6 hai2 bin1 dou6", "请问地铁站在哪里", "出行问路"),
+  L(6, "邊間茶餐廳最好食", "bin1 gaan1 caa4 caan1 teng1 zeoi3 hou2 sik6", "哪家茶餐厅最好吃", "找吃的"),
+  L(7, "得閒一齊去行街", "dak1 haan4 jat1 cai4 heoi3 haang4 gaai1", "有空一起去逛街", "约朋友"),
+  L(8, "多謝晒下次再見", "do1 ze6 saai3 haa6 ci3 zoi3 gin3", "太谢谢了，下次再见", "礼貌道别"),
 ];
 
 // 同音同拼只登记一次（如 周/州 都是 zau1）；词的逐音节拆解用词本身的
