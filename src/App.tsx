@@ -128,6 +128,13 @@ function Shell() {
           >
             {slow ? "慢速中" : "慢速"}
           </button>
+          <a
+            href="https://jasdkc.github.io/cantonese-song-learning/"
+            title="去「粤语歌曲学习」跟唱粤语歌，逐句粤拼+慢读"
+            className="shrink-0 rounded-lg bg-[var(--surface2)] px-3 py-2 text-sm font-medium text-[var(--accent)]"
+          >
+            🎵 学唱
+          </a>
         </div>
         {audioLoading ? (
           <div className="mx-auto max-w-3xl px-3 pb-1.5 text-xs text-[var(--dim)]" role="status">
@@ -146,6 +153,17 @@ function Shell() {
         )}
         {view === "practice" && <PracticeView />}
         {view === "reference" && <ReferenceView />}
+        <a
+          href="https://jasdkc.github.io/cantonese-song-learning/"
+          className="mt-8 block rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-center"
+        >
+          <span className="font-semibold text-[var(--accent)]">
+            🎵 粤语歌曲学习 →
+          </span>
+          <span className="mt-0.5 block text-sm text-[var(--dim)]">
+            学完粤拼去跟唱：11 首粤语/台语歌，逐句粤拼 + 慢读 + 原唱跟唱
+          </span>
+        </a>
       </main>
     </div>
   );

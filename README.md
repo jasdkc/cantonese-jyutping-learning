@@ -125,3 +125,5 @@ python3 scripts/generate-audio.py --pack-only audio-raw  # 只打包已有 mp3
   接手开发先读这份。
 - `AGENTS.md`：在本仓库工作的 AI Agent 必须遵守的规则。
 - `AGENT_WORKLOG.md`：每轮工作、关键决策与验证结果日志。
+
+姊妹站：[粤语歌曲学习](https://jasdkc.github.io/cantonese-song-learning/)（跟唱粤语/台语歌，逐句粤拼 + 慢读），站内顶栏与页脚有互链。
