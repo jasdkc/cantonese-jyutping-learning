@@ -262,3 +262,16 @@ Jason 实听反馈：机械音糟糕；韵母只有整字读音、拆分推断�
 - **遗留/待办**：
   - **【进行中】**推送 `main` 并在线核对 GitHub Pages 新版（`app.js?v=99088ffa`、`manifest.webmanifest`、`sw.js` 注册、各处跟读录音 UI 与姊妹站链接）。
   - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 偶发异读抽检（非阻塞）。
+
+## 2026-12-30 P2 线上 Pages 验证补记（Antigravity）
+
+- **提交号**：`28d9446`（纯本地跟读自听录音 + 离线 PWA 主屏与 `sw.js`），已推送 `origin/main` 并部署上线。
+- **线上实测（`https://jasdkc.github.io/cantonese-jyutping-learning/`）**：
+  - 新版资产全部 HTTP 200：`assets/app.js?v=99088ffa`、`assets/app.css?v=26370478`、`assets/audio-data-1..7.js?v=8`、`manifest.webmanifest`、`sw.js`（`CACHE_NAME = "jyutping-offline-v8-5837c0a3"`）、`assets/icon-192.png`；全程零控制台报错、零页面报错、零错误提示。
+  - 姊妹站互链（顶栏「🎵 学唱」与页脚引流卡）保持完好。
+  - 跟读录音入口 5 处全部实测到位：第 1 课 `廣 gwong2` 大卡（并点播正常）、第 6 课词卡紧凑 `🎙` 开关（默认折叠、遮汉字展开不泄标准音对比）、第 7 课全部 7 张歌词卡、练习→拼读挑战、速查→输 `gwaan1` 拆读卡。
+  - 速查页底部 PWA 离线与主屏提示正常显示。
+  - 注：自动化内置浏览器未接实机麦克风，实际开口录播与安卓 Chrome「添加到主屏幕」离线全屏体验待 Jason 手机实测。
+- **当前待办状态**：
+  - **【低优 / 可选抽检】**6 条同源真人拼接边缘音（`a/et/oet` 及 `a6/pet6/oet6`）与常规 TTS 偶发异读抽检（非阻塞）。
+  - **【待 Jason 手机实测】**实机麦克风跟读对比录播 + 安卓/iOS「添加到主屏幕」断网离线点读。
